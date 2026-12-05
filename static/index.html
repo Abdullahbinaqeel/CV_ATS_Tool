@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CV Tailor</title>
+<style>
+  :root { --bg:#f4f5f8; --card:#fff; --ink:#1b1f2a; --mute:#667085; --line:#e3e6ec; --acc:#2b4a7a; --acc2:#3d63a3;
+          --green:#1f8f4e; --greenbg:#dcf5e5; --blue:#2c5fb3; --bluebg:#e1ebff; --red:#b4232c; --redbg:#fde4e6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: 'Segoe UI', system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:16px 28px; background:var(--card); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:19px; margin:0; }
+  header span { color:var(--mute); font-size:13px; }
+  main { display:grid; grid-template-columns: 400px 1fr; gap:20px; padding:20px 28px; align-items:start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
+  .card + .card { margin-top:16px; }
+  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.8px; color:var(--mute); margin:0 0 10px; }
+  label.lbl { font-weight:600; font-size:13px; display:block; margin:12px 0 6px; }
+  .drop { border:2px dashed #c4cbd8; border-radius:10px; padding:18px; text-align:center; cursor:pointer; color:var(--mute); font-size:13px; transition:.15s; }
+  .drop.over, .drop:hover { border-color:var(--acc2); background:#f2f6fd; }
+  .drop.has { border-style:solid; border-color:var(--green); color:var(--ink); background:#f3fbf6; }
+  textarea, input[type=text], select { width:100%; border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; font-size:13px; }
+  textarea { resize:vertical; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  button { font:inherit; border:0; border-radius:8px; padding:11px 16px; cursor:pointer; font-weight:600; }
+  .primary { background:var(--acc); color:#fff; width:100%; margin-top:16px; font-size:15px; }
+  .primary:hover { background:var(--acc2); }
+  .primary:disabled { opacity:.55; cursor:wait; }
+  .ghost { background:#eef1f6; color:var(--ink); }
+  .link { background:none; color:var(--acc2); padding:0; font-size:12px; font-weight:600; }
+  .err { color:var(--red); background:var(--redbg); padding:10px; border-radius:8px; font-size:13px; margin-top:12px; display:none; white-space:pre-wrap; }
+  .empty { color:var(--mute); text-align:center; padding:80px 20px; }
+  .empty b { display:block; font-size:18px; color:var(--ink); margin-bottom:6px; }
+  .progress { text-align:center; padding:70px 20px; display:none; }
+  .spinner { width:38px; height:38px; border:4px solid #dde3ee; border-top-color:var(--acc); border-radius:50%; margin:0 auto 16px; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .scores { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  .score { flex:1; min-width:140px; background:#f7f8fb; border-radius:10px; padding:12px 14px; }
+  .score .n { font-size:28px; font-weight:700; }
+  .score .t { font-size:12px; color:var(--mute); }
+  .bar { height:6px; background:#e6e9ef; border-radius:4px; margin-top:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--acc); }
+  .role { font-size:15px; font-weight:600; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { font-size:12px; padding:4px 9px; border-radius:20px; border:1px solid transparent; cursor:default; }
+  .chip.added { background:var(--greenbg); color:var(--green); border-color:#b5e6c6; }
+  .chip.already_present { background:var(--bluebg); color:var(--blue); border-color:#c3d5f7; }
+  .chip.missing { background:var(--redbg); color:var(--red); border-color:#f6c3c8; }
+  .chip.high { font-weight:700; }
+  .legend { font-size:12px; color:var(--mute); margin:8px 0 0; display:flex; gap:14px; flex-wrap:wrap; }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
+  .tabs { display:flex; gap:6px; border-bottom:1px solid var(--line); margin-bottom:14px; }
+  .tab { background:none; border-radius:0; padding:9px 12px; color:var(--mute); border-bottom:2px solid transparent; }
+  .tab.on { color:var(--acc); border-bottom-color:var(--acc); }
+  iframe { width:100%; height:1050px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  .toolbar a { text-decoration:none; }
+  .dl { background:var(--acc); color:#fff; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; }
+  .dl.alt { background:#eef1f6; color:var(--ink); }
+  .toggle { margin-left:auto; font-size:13px; color:var(--mute); display:flex; align-items:center; gap:6px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td, th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:600; font-size:12px; }
+  .sug li { margin:6px 0; font-size:13px; }
+  .note { font-size:12px; color:var(--mute); margin-top:6px; }
+  .refine { display:flex; gap:8px; margin-top:10px; }
+  .refine textarea { flex:1; }
+  .hidden { display:none !important; }
+  @media (max-width: 1000px) { main { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header><h1>CV Tailor</h1><span>Matches your CV to a job description with Claude Code or Nemotron 3 Ultra.</span></header>
+<main>
+  <section>
+    <div class="card">
+      <h2>1 · Your CV</h2>
+      <div class="drop" id="cvDrop">Drop your CV here or click to choose<br><small>PDF, DOCX, TXT or MD</small></div>
+      <input type="file" id="cvFile" accept=".pdf,.docx,.txt,.md" hidden>
+      <button class="link" id="cvPasteBtn" style="margin-top:8px">or paste CV text instead</button>
+      <textarea id="cvText" rows="6" class="hidden" placeholder="Paste your CV text..."></textarea>
+    </div>
+    <div class="card">
+      <h2>2 · Job description</h2>
+      <textarea id="jdText" rows="10" placeholder="Paste the full job description here..."></textarea>
+      <button class="link" id="jdFileBtn" style="margin-top:8px">or upload it as a file</button>
+      <input type="file" id="jdFile" accept=".pdf,.docx,.txt,.md" hidden>
+      <div class="note" id="jdFileName"></div>
+    </div>
+    <div class="card">
+      <h2>3 · Options</h2>
+      <label class="lbl">AI engine</label>
+      <select id="engine"><option value="claude">Claude Code (your Claude login)</option><option value="nemotron">NVIDIA Nemotron 3 Ultra (API key)</option></select>
+      <div class="row2">
+        <div><label class="lbl">Length</label>
+          <select id="pages"><option value="1">1 page</option><option value="2" selected>2 pages</option><option value="the same as the original">Same as original</option></select></div>
+        <div id="modelBox"><label class="lbl">Claude model</label>
+          <select id="model"><option value="">Claude Code default</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku (fast)</option></select></div>
+      </div>
+      <label class="lbl">Extra instructions (optional)</label>
+      <textarea id="notes" rows="2" placeholder="e.g. Emphasise leadership. Put Projects before Experience."></textarea>
+      <button class="primary" id="go">Tailor my CV</button>
+      <div class="err" id="err"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card" id="emptyCard"><div class="empty"><b>Your tailored CV will appear here</b>Upload your CV, paste the job description, and press “Tailor my CV”.<br>The AI only rephrases what is already true in your CV. Keywords it cannot back up are listed as suggestions, not added.</div></div>
+    <div class="card progress" id="progress"><div class="spinner"></div><div id="step">Working...</div><div class="note">This usually takes 1-3 minutes.</div></div>
+
+    <div id="results" class="hidden">
+      <div class="card">
+        <div class="role" id="role"></div>
+        <div class="scores" style="margin-top:12px">
+          <div class="score"><div class="t">Keyword match before</div><div class="n" id="sBefore"></div><div class="bar"><i id="bBefore"></i></div></div>
+          <div class="score"><div class="t">Keyword match after</div><div class="n" id="sAfter"></div><div class="bar"><i id="bAfter"></i></div></div>
+          <div class="score"><div class="t">Keywords found</div><div class="n" id="sCount"></div><div class="t" id="sSplit"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="tab on" data-tab="cv">Tailored CV</button>
+          <button class="tab" data-tab="kw">Keywords</button>
+          <button class="tab" data-tab="ch">What changed</button>
+          <button class="tab" data-tab="sg">Suggestions</button>
+        </div>
+
+        <div data-pane="cv">
+          <div class="toolbar">
+            <a class="dl" id="dlPdf" href="#">Download PDF</a>
+            <a class="dl alt" id="dlDocx" href="#">Download DOCX</a>
+            <a class="dl alt" id="openHtml" href="#" target="_blank">Open print view</a>
+            <label class="toggle"><input type="checkbox" id="hl" checked> Highlight keywords</label>
+          </div>
+          <iframe id="frame"></iframe>
+          <label class="lbl">Want changes? Tell the AI (uses the engine selected on the left):</label>
+          <div class="refine">
+            <textarea id="refineText" rows="2" placeholder="e.g. Make the summary shorter. Mention Kubernetes in the MyndEdge role (I did use it)."></textarea>
+            <button class="ghost" id="refineBtn">Apply</button>
+          </div>
+        </div>
+
+        <div data-pane="kw" class="hidden">
+          <div class="chips" id="chips"></div>
+          <div class="legend"><span><i style="background:#9fe0b6"></i>Added to CV</span><span><i style="background:#b3cbf5"></i>Already in CV</span><span><i style="background:#f3a9b0"></i>Missing (no evidence in CV)</span><span><b>Bold</b> = high importance</span></div>
+          <table style="margin-top:16px"><thead><tr><th>Keyword</th><th>Type</th><th>Importance</th><th>Status</th><th>Note</th></tr></thead><tbody id="kwTable"></tbody></table>
+        </div>
+
+        <div data-pane="ch" class="hidden">
+          <table><thead><tr><th style="width:18%">Section</th><th>Change</th><th style="width:32%">Why</th></tr></thead><tbody id="chTable"></tbody></table>
+        </div>
+
+        <div data-pane="sg" class="hidden">
+          <p class="note">These JD keywords could not be added because your CV shows no evidence of them. Add one only if it is true for you, then use “Want changes?” to have Claude work it in.</p>
+          <ul class="sug" id="sugList"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let cvFile = null, jdFile = null, current = null;
+
+function readB64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+function setCv(file) { cvFile = file; $('cvDrop').classList.add('has'); $('cvDrop').innerHTML = '✓ ' + file.name + '<br><small>click to change</small>'; }
+
+const drop = $('cvDrop');
+drop.onclick = () => $('cvFile').click();
+$('cvFile').onchange = e => e.target.files[0] && setCv(e.target.files[0]);
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => e.dataTransfer.files[0] && setCv(e.dataTransfer.files[0]));
+$('cvPasteBtn').onclick = () => $('cvText').classList.toggle('hidden');
+$('jdFileBtn').onclick = () => $('jdFile').click();
+$('jdFile').onchange = e => { jdFile = e.target.files[0] || null; $('jdFileName').textContent = jdFile ? 'Attached: ' + jdFile.name : ''; };
+
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t.dataset.tab));
+});
+
+function showErr(msg) { $('err').textContent = msg; $('err').style.display = msg ? 'block' : 'none'; }
+function busy(on, step) {
+  $('go').disabled = on; $('refineBtn').disabled = on;
+  $('progress').style.display = on ? 'block' : 'none';
+  if (on) { $('emptyCard').classList.add('hidden'); $('results').classList.add('hidden'); $('step').textContent = step || 'Working...'; }
+}
+
+async function post(url, body) {
+  const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error || 'Request failed');
+  return j;
+}
+async function poll(jobId) {
+  while (true) {
+    await new Promise(r => setTimeout(r, 1500));
+    const j = await (await fetch('/api/job/' + jobId)).json();
+    if (j.step) $('step').textContent = j.step;
+    if (j.status === 'done') return j.result;
+    if (j.status === 'error') throw new Error(j.error);
+  }
+}
+
+$('go').onclick = async () => {
+  showErr('');
+  const cvText = $('cvText').value.trim(), jdText = $('jdText').value.trim();
+  if (!cvFile && !cvText) return showErr('Upload your CV or paste its text.');
+  if (!jdText && !jdFile) return showErr('Paste or upload the job description.');
+  const body = { cv_text: cvText, jd_text: jdText,
+    options: { pages: $('pages').value, engine: $('engine').value, model: $('model').value, notes: $('notes').value } };
+  try {
+    if (cvFile) body.cv_file = { name: cvFile.name, b64: await readB64(cvFile) };
+    if (jdFile) body.jd_file = { name: jdFile.name, b64: await readB64(jdFile) };
+    busy(true, 'Reading your files...');
+    const { job_id } = await post('/api/tailor', body);
+    render(await poll(job_id));
+  } catch (e) { showErr(e.message); $('emptyCard').classList.remove('hidden'); }
+  finally { busy(false); }
+};
+
+$('refineBtn').onclick = async () => {
+  const instruction = $('refineText').value.trim();
+  if (!instruction || !current) return;
+  showErr('');
+  try {
+    busy(true, 'Sending your changes...');
+    const { job_id } = await post('/api/refine', { run_id: current.run_id, instruction, options: { engine: $('engine').value, model: $('model').value } });
+    render(await poll(job_id));
+    $('refineText').value = '';
+  } catch (e) { showErr(e.message); if (current) $('results').classList.remove('hidden'); else $('emptyCard').classList.remove('hidden'); }
+  finally { busy(false); }
+};
+
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const label = { already_present:'Already in CV', added:'Added', missing:'Missing' };
+
+function render(res) {
+  current = res;
+  const d = res.data, kws = d.keywords || [];
+  $('results').classList.remove('hidden'); $('emptyCard').classList.add('hidden');
+  $('role').textContent = [d.job_title, d.company].filter(Boolean).join(' · ') + (res.version > 1 ? `  (version ${res.version})` : '');
+  $('sBefore').textContent = d.match_before + '%'; $('bBefore').style.width = d.match_before + '%';
+  $('sAfter').textContent = d.match_after + '%'; $('bAfter').style.width = d.match_after + '%';
+  const c = s => kws.filter(k => k.status === s).length;
+  $('sCount').textContent = kws.length;
+  $('sSplit').textContent = `${c('added')} added · ${c('already_present')} already there · ${c('missing')} missing`;
+  const order = { high:0, medium:1, low:2 };
+  const sorted = [...kws].sort((a,b) => order[a.importance] - order[b.importance]);
+  $('chips').innerHTML = sorted.map(k => `<span class="chip ${k.status} ${k.importance}" title="${esc(k.note)}">${esc(k.term)}</span>`).join('');
+  $('kwTable').innerHTML = sorted.map(k => `<tr><td><b>${esc(k.term)}</b></td><td>${esc(k.category.replace('_',' '))}</td><td>${k.importance}</td><td><span class="chip ${k.status}">${label[k.status]}</span></td><td>${esc(k.note)}</td></tr>`).join('');
+  $('chTable').innerHTML = (d.changes || []).map(x => `<tr><td>${esc(x.section)}</td><td>${esc(x.what)}</td><td>${esc(x.why)}</td></tr>`).join('') || '<tr><td colspan=3>No changes listed.</td></tr>';
+  $('sugList').innerHTML = (d.suggestions || []).map(s => `<li>${esc(s)}</li>`).join('') || '<li>None - your CV covers the job description.</li>';
+  $('dlDocx').href = res.docx_url + '?download=1';
+  if (res.pdf_url) { $('dlPdf').href = res.pdf_url + '?download=1'; $('dlPdf').classList.remove('hidden'); }
+  else $('dlPdf').classList.add('hidden');
+  $('openHtml').href = res.html_url;
+  updateFrame();
+}
+function updateFrame() {
+  if (!current) return;
+  $('frame').src = ($('hl').checked ? current.preview_url : current.html_url) + '?t=' + Date.now();
+}
+$('hl').onchange = updateFrame;
+$('engine').onchange = () => { $('modelBox').style.visibility = $('engine').value === 'claude' ? 'visible' : 'hidden'; };
+</script>
+</body>
+</html>
