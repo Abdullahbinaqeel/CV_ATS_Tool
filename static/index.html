@@ -209,12 +209,15 @@
       <h2>3 · Options</h2>
       <label class="lbl" style="margin-top:0">AI model</label>
       <select id="model">
-        <option value="">Claude (Claude Code default)</option>
-        <option value="opus">Claude Opus (best writing)</option>
-        <option value="sonnet">Claude Sonnet (balanced)</option>
-        <option value="haiku">Claude Haiku (fastest)</option>
-        <option value="nemotron">NVIDIA Nemotron 3 Ultra</option>
+        <optgroup label="Claude Code (your Claude login)" id="ogClaude">
+          <option value="">Claude (Claude Code default)</option>
+          <option value="opus">Claude Opus (best writing)</option>
+          <option value="sonnet">Claude Sonnet (balanced)</option>
+          <option value="haiku">Claude Haiku (fastest)</option>
+        </optgroup>
+        <optgroup label="API keys from .env" id="ogApi"></optgroup>
       </select>
+      <div class="note" id="modelNote"></div>
       <div id="lengthBox"><label class="lbl">Length (template only)</label>
         <select id="pages"><option value="1 page">1 page</option><option value="2 pages" selected>2 pages</option><option value="the same as the original">Same as original</option></select></div>
       <label class="lbl">Extra instructions (optional)</label>
@@ -436,8 +439,7 @@ async function loadState(renderLast) {
       $('savedMeta').textContent = 'saved ' + savedCv.saved + ' · used automatically';
       if (!cvFile) $('cvDrop').innerHTML = 'Upload a different CV<br><small>Word (.docx) keeps your exact formatting</small>';
     }
-    const nem = document.querySelector('#model option[value=nemotron]');
-    if (!st.engines.nemotron && !nem.disabled) { nem.disabled = true; nem.textContent += ' (add NVIDIA_API_KEY to .env)'; }
+    buildModels(st);
     $('baseBox').classList.toggle('hidden', !st.last);
     if (st.last) {
       $('lastInfo').textContent = `(${[st.last.data.job_title, st.last.data.company].filter(Boolean).join(' · ')}, v${st.last.version}, ${st.last.updated})`;
@@ -457,6 +459,23 @@ $('forgetCv').onclick = async () => {
   if (!cvFile) $('cvDrop').innerHTML = 'Drop your CV here or click to choose<br><small>Word (.docx) keeps your exact formatting · PDF, TXT also work</small>';
   updateFormatUi();
 };
+
+// ---------- model list (Claude Code + any provider with a key in .env)
+let modelsBuilt = false;
+function buildModels(st) {
+  if (modelsBuilt) return;
+  modelsBuilt = true;
+  const saved = localStorage.getItem('cvt-model');
+  const provs = st.providers || [];
+  const on = provs.filter(p => p.available), off = provs.filter(p => !p.available);
+  $('ogApi').innerHTML = on.map(p => `<option value="${p.id}">${esc(p.label)} · ${esc(p.model)}</option>`).join('') +
+    off.map(p => `<option value="${p.id}" disabled>${esc(p.label)} (add ${esc(p.key)} to .env)</option>`).join('');
+  if (!st.engines.claude) $('ogClaude').querySelectorAll('option').forEach(o => { o.disabled = true; o.textContent += ' (claude CLI not found)'; });
+  const usable = [...$('model').options].filter(o => !o.disabled).map(o => o.value);
+  $('model').value = usable.includes(saved) ? saved : (usable[0] ?? '');
+  $('modelNote').textContent = on.length ? '' : 'Tip: add API keys (OpenAI, Gemini, Groq, ...) to the .env file to use other providers.';
+}
+$('model').onchange = () => localStorage.setItem('cvt-model', $('model').value);
 
 // ---------- jobs
 let timer = null;

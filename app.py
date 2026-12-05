@@ -416,7 +416,7 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     last = None
             return self.send_json({"cv": cv, "last": last,
-                                   "engines": {"claude": bool(engine.claude_exe()), "nemotron": bool(os.environ.get("NVIDIA_API_KEY"))},
+                                   "engines": {"claude": bool(engine.claude_exe())}, "providers": engine.providers_status(),
                                    "pdf_engine": bool(render.soffice())})
         if p == "/api/runs":
             return self.send_json({"runs": list_runs()})
@@ -600,8 +600,8 @@ def migrate_runs():
 
 def main():
     migrate_runs()
-    if not (engine.claude_exe() or os.environ.get("NVIDIA_API_KEY")):
-        raise SystemExit("Neither the claude CLI nor NVIDIA_API_KEY is available.")
+    if not (engine.claude_exe() or any(p["available"] for p in engine.providers_status())):
+        raise SystemExit("No AI available: install/log in to the claude CLI or add an API key to .env (see .env.example).")
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}"
     print(f"CV Tailor running at {url}  (Ctrl+C to stop)")

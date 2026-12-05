@@ -10,7 +10,6 @@ import urllib.request
 from pathlib import Path
 
 TIMEOUT = 900
-NVIDIA_MODEL = os.environ.get("NVIDIA_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")
 
 # --------------------------------------------------------------------------- schemas
 
@@ -293,36 +292,95 @@ def run_claude(system, prompt, sch, model, workdir: Path, tag="claude") -> dict:
     return res if isinstance(res, dict) else parse_json_text(res)
 
 
-def run_nemotron(system, prompt, sch, workdir: Path, tag="nemotron") -> dict:
-    key = os.environ.get("NVIDIA_API_KEY")
+# Providers with an OpenAI-compatible chat API (+ Anthropic's own API). Keys and models come from .env.
+PROVIDERS = {
+    "nemotron":   {"label": "NVIDIA Nemotron 3 Ultra", "key": "NVIDIA_API_KEY", "base_env": "NVIDIA_BASE_URL",
+                   "base": "https://integrate.api.nvidia.com/v1", "model_env": "NVIDIA_MODEL",
+                   "model": "nvidia/nemotron-3-ultra-550b-a55b", "max_tokens": 20000},
+    "openai":     {"label": "OpenAI", "key": "OPENAI_API_KEY", "base_env": "OPENAI_BASE_URL", "base": "https://api.openai.com/v1",
+                   "model_env": "OPENAI_MODEL", "model": "gpt-4.1", "max_tokens": 16000},
+    "gemini":     {"label": "Google Gemini", "key": "GEMINI_API_KEY", "base_env": "GEMINI_BASE_URL",
+                   "base": "https://generativelanguage.googleapis.com/v1beta/openai", "model_env": "GEMINI_MODEL",
+                   "model": "gemini-2.5-flash", "max_tokens": 16000},
+    "groq":       {"label": "Groq", "key": "GROQ_API_KEY", "base_env": "GROQ_BASE_URL", "base": "https://api.groq.com/openai/v1",
+                   "model_env": "GROQ_MODEL", "model": "llama-3.3-70b-versatile", "max_tokens": 16000},
+    "anthropic":  {"label": "Anthropic API (Claude)", "key": "ANTHROPIC_API_KEY", "base_env": "ANTHROPIC_BASE_URL",
+                   "base": "https://api.anthropic.com/v1", "model_env": "ANTHROPIC_MODEL", "model": "claude-sonnet-5-5",
+                   "max_tokens": 16000, "native": "anthropic"},
+    "openrouter": {"label": "OpenRouter", "key": "OPENROUTER_API_KEY", "base_env": "OPENROUTER_BASE_URL",
+                   "base": "https://openrouter.ai/api/v1", "model_env": "OPENROUTER_MODEL", "model": "openrouter/auto", "max_tokens": 16000},
+    "mistral":    {"label": "Mistral", "key": "MISTRAL_API_KEY", "base_env": "MISTRAL_BASE_URL", "base": "https://api.mistral.ai/v1",
+                   "model_env": "MISTRAL_MODEL", "model": "mistral-large-latest", "max_tokens": 16000},
+    "deepseek":   {"label": "DeepSeek", "key": "DEEPSEEK_API_KEY", "base_env": "DEEPSEEK_BASE_URL", "base": "https://api.deepseek.com/v1",
+                   "model_env": "DEEPSEEK_MODEL", "model": "deepseek-chat", "max_tokens": 8000},
+    "together":   {"label": "Together AI", "key": "TOGETHER_API_KEY", "base_env": "TOGETHER_BASE_URL", "base": "https://api.together.xyz/v1",
+                   "model_env": "TOGETHER_MODEL", "model": "meta-llama/Llama-3.3-70B-Instruct-Turbo", "max_tokens": 16000},
+    "xai":        {"label": "xAI Grok", "key": "XAI_API_KEY", "base_env": "XAI_BASE_URL", "base": "https://api.x.ai/v1",
+                   "model_env": "XAI_MODEL", "model": "grok-4", "max_tokens": 16000},
+}
+
+
+def provider_model(pid: str) -> str:
+    p = PROVIDERS[pid]
+    return os.environ.get(p["model_env"]) or p["model"]
+
+
+def providers_status() -> list:
+    return [{"id": pid, "label": p["label"], "model": provider_model(pid), "available": bool(os.environ.get(p["key"])),
+             "key": p["key"]} for pid, p in PROVIDERS.items()]
+
+
+def _post(url, body, headers):
+    req = urllib.request.Request(url, json.dumps(body).encode("utf-8"), {"Content-Type": "application/json", **headers})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        return r.read().decode("utf-8")
+
+
+def run_provider(pid, system, prompt, sch, workdir: Path, tag="api") -> dict:
+    p = PROVIDERS[pid]
+    key = os.environ.get(p["key"])
     if not key:
-        raise RuntimeError("NVIDIA_API_KEY is not set. Put it in the .env file next to app.py.")
-    base = os.environ.get("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").rstrip("/")
-    body = {
-        "model": NVIDIA_MODEL,
-        "messages": [{"role": "system", "content": system + "\nReturn ONE JSON object matching this JSON Schema "
-                      "(all required fields):\n" + json.dumps(sch)},
-                     {"role": "user", "content": prompt}],
-        "temperature": 0.4, "max_tokens": 20000, "response_format": {"type": "json_object"},
-    }
-    req = urllib.request.Request(base + "/chat/completions", json.dumps(body).encode("utf-8"),
-                                 {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        raise RuntimeError(f"{p['key']} is not set. Add it to the .env file next to app.py.")
+    base = (os.environ.get(p["base_env"]) or p["base"]).rstrip("/")
+    model = provider_model(pid)
+    sys_full = system + "\nReturn ONE JSON object matching this JSON Schema (all required fields), and nothing else:\n" + json.dumps(sch)
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-            raw = r.read().decode("utf-8")
+        if p.get("native") == "anthropic":
+            raw = _post(base + "/messages", {"model": model, "max_tokens": p["max_tokens"], "system": sys_full,
+                                             "messages": [{"role": "user", "content": prompt}]},
+                        {"x-api-key": key, "anthropic-version": "2023-06-01"})
+            (workdir / f"{tag}_raw.txt").write_text(raw, encoding="utf-8")
+            content = "".join(b.get("text", "") for b in json.loads(raw).get("content", []) if b.get("type") == "text")
+            return parse_json_text(content)
+        body = {"model": model, "temperature": 0.4, "max_tokens": p["max_tokens"],
+                "messages": [{"role": "system", "content": sys_full}, {"role": "user", "content": prompt}],
+                "response_format": {"type": "json_object"}}
+        headers = {"Authorization": "Bearer " + key}
+        try:
+            raw = _post(base + "/chat/completions", body, headers)
+        except urllib.error.HTTPError as e:
+            msg = e.read().decode("utf-8", "replace")
+            if e.code == 400 and ("response_format" in msg or "json" in msg.lower()):
+                body.pop("response_format")          # provider/model without JSON mode: rely on the prompt
+                raw = _post(base + "/chat/completions", body, headers)
+            else:
+                raise RuntimeError(f"{p['label']} API error {e.code}: {msg[:500]}")
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"NVIDIA API error {e.code}: {e.read().decode('utf-8', 'replace')[:500]}")
+        raise RuntimeError(f"{p['label']} API error {e.code}: {e.read().decode('utf-8', 'replace')[:500]}")
+    except urllib.error.URLError as e:
+        raise RuntimeError(f"Could not reach {p['label']}: {e.reason}")
     (workdir / f"{tag}_raw.txt").write_text(raw, encoding="utf-8")
     return parse_json_text(json.loads(raw)["choices"][0]["message"].get("content") or "")
 
 
 def call(system, prompt, sch, model: str, workdir: Path, tag="tailor") -> dict:
-    """model: '', 'opus', 'sonnet', 'haiku' (Claude Code) or 'nemotron'."""
-    if model == "nemotron":
-        return run_nemotron(system, prompt, sch, workdir, tag=tag + "_nemotron")
+    """model: '', 'opus', 'sonnet', 'haiku' (Claude Code CLI) or a provider id from PROVIDERS."""
+    if model in PROVIDERS:
+        return run_provider(model, system, prompt, sch, workdir, tag=f"{tag}_{model}")
     return run_claude(system, prompt, sch, model or None, workdir, tag=tag + "_claude")
 
 
 def engine_label(model: str) -> str:
-    return {"nemotron": "Nemotron 3 Ultra", "opus": "Claude Opus", "sonnet": "Claude Sonnet",
-            "haiku": "Claude Haiku"}.get(model or "", "Claude")
+    if model in PROVIDERS:
+        return f"{PROVIDERS[model]['label']} ({provider_model(model)})"
+    return {"opus": "Claude Opus", "sonnet": "Claude Sonnet", "haiku": "Claude Haiku"}.get(model or "", "Claude")
