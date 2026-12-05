@@ -9,22 +9,35 @@
   (function () {
     var t = localStorage.getItem('cvt-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     document.documentElement.dataset.theme = t;
+    var o = localStorage.getItem('cvt-outline'); if (o) document.documentElement.style.setProperty('--user-outline', o);
   })();
 </script>
 <style>
   :root { --bg:#f4f5f8; --card:#fff; --ink:#1b1f2a; --mute:#667085; --line:#e3e6ec; --acc:#2b4a7a; --acc2:#3d63a3;
           --green:#1f8f4e; --greenbg:#dcf5e5; --blue:#2c5fb3; --bluebg:#e1ebff; --red:#b4232c; --redbg:#fde4e6; --amber:#9a6200; --amberbg:#fff1d6; }
-  :root { --soft:#f7f8fb; --soft2:#eef1f6; --soft3:#e2e7f0; --navon:#eef2fa; --tint:#f2f6fd; --dash:#c4cbd8; --okbg:#f3fbf6; --okline:#b5e6c6;
+  :root { --outline:var(--line); --soft:#f7f8fb; --soft2:#eef1f6; --soft3:#e2e7f0; --navon:#eef2fa; --tint:#f2f6fd; --dash:#c4cbd8; --okbg:#f3fbf6; --okline:#b5e6c6;
           --warnbg:#fffaf0; --warnline:#f1d9a6; --track:#e6e9ef; --trackb:#b9c4d8; --critbg:#fff5f6; --ink2:#444; --blueline:#c3d5f7; --redline:#f6c3c8;
           --oldink:#8a2b31; --oldbg:#fff3f4; --newink:#1b4d2e; --newbg:#f1fbf4; --mark:#c8f2d0; --field:#fff; color-scheme:light; }
-  [data-theme=dark] { --bg:#0f141c; --card:#171d27; --ink:#e6e9ef; --ink2:#c9cfda; --mute:#98a2b3; --line:#2a3240; --acc:#7aa2e8; --acc2:#9bbcf5;
+  [data-theme=dark] { --bg:#05070a; --card:#0c1016; --ink:#e8ebf0; --ink2:#c9cfda; --mute:#8d97a8; --line:#1c222c; --acc:#7aa2e8; --acc2:#9bbcf5;
           --green:#5fd08f; --greenbg:#123222; --blue:#8fb4f5; --bluebg:#18284a; --red:#f2868f; --redbg:#3a1a1e; --amber:#f0c060; --amberbg:#3a2c10;
-          --soft:#1d2430; --soft2:#232b38; --soft3:#2c3646; --navon:#22304a; --tint:#1b2638; --dash:#3a4556; --okbg:#122a1d; --okline:#24553a;
-          --warnbg:#2d2410; --warnline:#5a4720; --track:#2a3240; --trackb:#4a5568; --critbg:#2e1519; --blueline:#2c4170; --redline:#5a2a30;
-          --oldink:#f2a0a7; --oldbg:#2e1519; --newink:#9fe3b9; --newbg:#122a1d; --mark:#1f5a35; --field:#11161e; color-scheme:dark; }
+          --soft:#121720; --soft2:#171d27; --soft3:#212935; --navon:#18233a; --tint:#111a29; --dash:#2c3442; --okbg:#0c1f15; --okline:#1d4a31;
+          --warnbg:#211a0b; --warnline:#4d3c19; --track:#1c222c; --trackb:#3a4456; --critbg:#220f12; --blueline:#24365e; --redline:#4f2228;
+          --oldink:#f2a0a7; --oldbg:#220f12; --newink:#9fe3b9; --newbg:#0c1f15; --mark:#1f5a35; --field:#080b10; color-scheme:dark; }
   [data-theme=dark] .primary, [data-theme=dark] .dl:not(.alt) { background:#3d63a3; color:#fff; }
   [data-theme=dark] .primary:hover { background:#4a72b8; }
   [data-theme=dark] .frames iframe { background:#fff; }
+  [data-theme=dark] { --outline:var(--user-outline, #262e3a); }
+  .card, .drop, .kitblock, .diff, .frames iframe, textarea, input[type=text], select, .saved, .box { border-color:var(--outline) !important; }
+  header { border-bottom-color:var(--outline) !important; }
+  .iconbtn svg { width:19px; height:19px; }
+  .icon { width:16px; height:16px; vertical-align:-3px; }
+  .palwrap { position:relative; }
+  .palette { position:absolute; right:0; top:46px; background:var(--card); border:1px solid var(--outline); border-radius:12px; padding:12px;
+             box-shadow:0 10px 30px rgba(0,0,0,.45); width:228px; z-index:20; }
+  .palette .pt { font-size:12px; color:var(--mute); font-weight:600; margin-bottom:8px; }
+  .swatches { display:grid; grid-template-columns:repeat(5, 1fr); gap:8px; }
+  .sw { width:34px; height:34px; border-radius:50%; padding:0; border:2px solid transparent; cursor:pointer; }
+  .sw.on { border-color:var(--ink); box-shadow:0 0 0 2px var(--card) inset; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:'Segoe UI', system-ui, sans-serif; background:var(--bg); color:var(--ink); }
   header { padding:12px 28px; background:var(--card); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:5; }
@@ -149,11 +162,15 @@
 </head>
 <body>
 <header>
-  <button class="iconbtn" id="sideBtn" title="Show / hide the input panel">☰</button>
+  <button class="iconbtn" id="sideBtn" title="Show / hide the input panel"></button>
   <img src="/static/logo.svg" alt="">
   <h1>CV Tailor</h1><span class="sub">Tailor your CV to any job. Keeps your formatting, stays honest.</span>
   <nav><button class="on" data-view="tailor">Tailor</button><button data-view="apps">My applications <span id="appCount"></span></button></nav>
-  <button class="iconbtn" id="themeBtn" title="Light / dark theme">🌙</button>
+  <div class="palwrap" id="palWrap">
+    <button class="iconbtn" id="palBtn" title="Border colour (dark mode)"></button>
+    <div class="palette hidden" id="palette"><div class="pt">Box border colour</div><div class="swatches" id="swatches"></div></div>
+  </div>
+  <button class="iconbtn" id="themeBtn" title="Light / dark theme"></button>
 </header>
 
 <main id="viewTailor">
@@ -327,6 +344,15 @@
 const $ = id => document.getElementById(id);
 let cvFile = null, jdFile = null, current = null, savedCv = null, view = 'tailored';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+const ICON = {
+  panelClose: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M16 10l-2 2 2 2"/>'),
+  panelOpen: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M14 10l2 2-2 2"/>'),
+  sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  moon: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+  palette: svg('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-3.9-4-7.2-9-7.2z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>'),
+  folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', 'class="icon"'),
+};
 const STATUS = { not_applied:'Not applied', applied:'Applied', interview:'Interview', offer:'Offer', rejected:'Rejected' };
 
 function readB64(file) {
@@ -656,7 +682,7 @@ async function loadApps() {
       <td>${r.match_before ?? '-'}% → <b>${r.match_after ?? '-'}%</b></td>
       <td><select data-run="${esc(r.folder)}" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
       <td style="white-space:nowrap"><button class="ghost" data-open="${esc(r.folder)}" style="padding:6px 12px">Open</button>
-        <button class="ghost" data-dir="${esc(r.folder)}" style="padding:6px 12px" title="Open this folder in Explorer">📁</button></td></tr>`).join('');
+        <button class="ghost" data-dir="${esc(r.folder)}" style="padding:6px 12px" title="Open this folder in Explorer">${ICON.folder}</button></td></tr>`).join('');
   document.querySelectorAll('#appsTable select').forEach(s => s.onchange = () => post('/api/run-status', { folder: s.dataset.run, status: s.value }).then(loadApps));
   document.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => post('/api/open-folder', { folder: b.dataset.dir }).catch(e => alertBox(e.message)));
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = async () => {
@@ -675,7 +701,7 @@ $('openAppsDir').onclick = () => post('/api/open-folder', {});
 function setCollapsed(on) {
   document.body.classList.toggle('collapsed', on);
   localStorage.setItem('cvt-collapsed', on ? '1' : '0');
-  $('sideBtn').textContent = on ? '☰' : '⟨';
+  $('sideBtn').innerHTML = on ? ICON.panelOpen : ICON.panelClose;
   $('sideBtn').title = on ? 'Show the input panel' : 'Hide the input panel';
 }
 $('sideBtn').onclick = () => {
@@ -686,8 +712,25 @@ setCollapsed(localStorage.getItem('cvt-collapsed') === '1');
 function setTheme(t) {
   document.documentElement.dataset.theme = t;
   localStorage.setItem('cvt-theme', t);
-  $('themeBtn').textContent = t === 'dark' ? '☀️' : '🌙';
+  $('themeBtn').innerHTML = t === 'dark' ? ICON.sun : ICON.moon;
+  $('palWrap').classList.toggle('hidden', t !== 'dark');
+  if (t !== 'dark') $('palette').classList.add('hidden');
 }
+const OUTLINES = [
+  ['Default', '#262e3a'], ['Blue', '#3b82f6'], ['Sky', '#38bdf8'], ['Teal', '#14b8a6'], ['Green', '#22c55e'],
+  ['Lime', '#a3e635'], ['Amber', '#f59e0b'], ['Orange', '#f97316'], ['Pink', '#ec4899'], ['Purple', '#a855f7'],
+];
+function setOutline(c) {
+  document.documentElement.style.setProperty('--user-outline', c);
+  localStorage.setItem('cvt-outline', c);
+  document.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+}
+$('swatches').innerHTML = OUTLINES.map(([n, c]) => `<button class="sw" title="${n}" data-c="${c}" style="background:${c}"></button>`).join('');
+document.querySelectorAll('.sw').forEach(b => b.onclick = () => setOutline(b.dataset.c));
+$('palBtn').innerHTML = ICON.palette;
+$('palBtn').onclick = e => { e.stopPropagation(); $('palette').classList.toggle('hidden'); };
+document.addEventListener('click', e => { if (!e.target.closest('#palWrap')) $('palette').classList.add('hidden'); });
+setOutline(localStorage.getItem('cvt-outline') || OUTLINES[0][1]);
 $('themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 setTheme(document.documentElement.dataset.theme || 'light');
 
