@@ -18,8 +18,9 @@ Needs: Python 3.10+, `pip install -r requirements.txt`, LibreOffice or Microsoft
 - **Job links**: LinkedIn (no login needed), Greenhouse, Lever, most company career pages. Indeed and other sites that block bots: paste the text.
 - **Application kit**: cover letter (Word), email subject, LinkedIn note, recruiter InMail, "Why this role?" answer, likely interview questions with talking points, and answers for your red flags.
 - **Quick changes**: one-click "fit on one page", "more results-focused" and similar, or type your own request. Each change is a new version.
-- **My applications**: every tailored CV is saved with its job, scores and status (applied / interview / offer / rejected).
+- **My applications**: every job gets its own folder in `applications/` (e.g. `2026-12-05 Dev Ops Engineer - Elite IT Team/`) with the tailored CV (Word, PDF, text), cover letter, job description, application kit and `application.json` (scores + status). The tracker reads these folders, so set statuses in the app or edit the JSON.
+- **Light/dark theme** and a **collapsible input panel** (buttons in the top bar).
 - **Saved CV**: your last CV is remembered. You can start the next job from your last tailored version.
 - **Models**: Claude (default, Opus, Sonnet, Haiku) through Claude Code, or NVIDIA Nemotron 3 Ultra.
 
-Private files (git-ignored): `.env` (API key), `cache/` (saved CV), `runs/` (all versions).
+Private files (git-ignored): `.env` (API key), `cache/` (saved CV), `runs/` (working files, all versions), `applications/` (your applications).
