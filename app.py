@@ -15,7 +15,7 @@ import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, unquote, quote
 
 ROOT = Path(__file__).resolve().parent
 
@@ -38,7 +38,8 @@ from cvt.jobfetch import fetch_job  # noqa: E402
 STATIC = ROOT / "static"
 RUNS = ROOT / "runs"
 CACHE = ROOT / "cache"
-for d in (RUNS, CACHE):
+APPS = ROOT / "applications"      # one readable folder per job: CV, cover letter, job text, application.json
+for d in (RUNS, CACHE, APPS):
     d.mkdir(exist_ok=True)
 STATE_FILE = CACHE / "state.json"
 PORT = int(os.environ.get("CV_TAILOR_PORT", "8765"))
@@ -194,6 +195,7 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
                 cover_base=f"{safe_name(name, 30)}_Cover_Letter_{target}".strip("_"))
     write_meta(run_dir, meta)
     save_state(last_run=run_dir.name)
+    sync_app(run_dir.name)
     set_job(jid, status="done", step="Done", result=payload(run_dir.name))
 
 
@@ -210,6 +212,7 @@ def kit_worker(jid: str, run_dir: Path, model: str):
     lines = [l.strip() for l in cv_text.splitlines() if l.strip()]
     contact = next((l for l in lines[:6] if "@" in l or re.search(r"\+?\d[\d\s]{7,}", l)), "")
     render.cover_letter_docx(kit.get("cover_letter", ""), lines[0] if lines else "", contact, run_dir / "cover_letter.docx")
+    sync_app(run_dir.name)
     set_job(jid, status="done", step="Done", result=payload(run_dir.name))
 
 
@@ -225,9 +228,12 @@ def payload(run_id: str):
     def url(name):
         return f"{base}/{name}" if (run_dir / name).exists() else None
     kit = json.loads((run_dir / "kit.json").read_text(encoding="utf-8")) if (run_dir / "kit.json").exists() else None
+    af = app_folder_for_run(run_id)
+    status = read_app(af).get("status") if af else None
     return {
         "run_id": run_id, "version": v, "mode": meta["mode"], "converted": meta.get("converted", False),
-        "cv_name": meta.get("cv_name", ""), "status": meta.get("status", "not_applied"), "updated": meta.get("updated", ""),
+        "folder": af.name if af else None,
+        "cv_name": meta.get("cv_name", ""), "status": status or meta.get("status", "not_applied"), "updated": meta.get("updated", ""),
         "jd_url": meta.get("jd_url", ""), "jd_text": (run_dir / "jd.txt").read_text(encoding="utf-8"),
         "data": data, "kit": kit,
         "pdf_url": url(f"tailored_v{v}.pdf"), "docx_url": url(f"tailored_v{v}.docx"), "txt_url": url(f"tailored_v{v}.txt"),
@@ -236,20 +242,126 @@ def payload(run_id: str):
     }
 
 
+# --------------------------------------------------------------------------- applications folder
+
+def win_safe(s: str, n=90) -> str:
+    s = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", s or "")
+    s = re.sub(r"\s+", " ", s).strip(" .")
+    if len(s) > n:
+        s = s[:n].rsplit(" ", 1)[0]
+    return s.rstrip(" .-–(,")
+
+
+def read_app(folder: Path) -> dict:
+    try:
+        return json.loads((folder / "application.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def kit_markdown(kit: dict) -> str:
+    out = ["# Application kit", "", "## Cover letter", "", kit.get("cover_letter", ""), "",
+           "## Email subject", "", kit.get("email_subject", ""), "", "## LinkedIn connection note", "", kit.get("recruiter_note", ""), "",
+           "## Message to the recruiter", "", kit.get("inmail", ""), "", "## Why do you want this role?", "", kit.get("why_role", ""), "",
+           "## Likely interview questions", ""]
+    for q in kit.get("interview_questions") or []:
+        out += [f"### {q.get('question', '')}", "", q.get("talking_points", ""), ""]
+    if kit.get("red_flag_answers"):
+        out += ["## Answers to concerns", ""]
+        for r in kit["red_flag_answers"]:
+            out += [f"### {r.get('concern', '')}", "", r.get("answer", ""), ""]
+    return "\n".join(out)
+
+
+def sync_app(run_id: str):
+    """Copy the latest files of a run into applications/<date job - company>/ and update application.json."""
+    run_dir = RUNS / run_id
+    meta = read_meta(run_dir)
+    v = meta.get("version", 0)
+    if not v or "mode" not in meta:
+        return None
+    folder = meta.get("app_folder")
+    if not folder or not (APPS / folder).is_dir():
+        base = win_safe(f"{(meta.get('created') or '')[:10]} {meta.get('job_title') or 'Job'}"
+                        + (f" - {meta['company']}" if meta.get("company") else ""))
+        folder, i = base, 2
+        while (APPS / folder).exists() and read_app(APPS / folder).get("run_id") != run_id:
+            folder, i = f"{base} ({i})", i + 1
+        meta["app_folder"] = folder
+        write_meta(run_dir, meta)
+    d = APPS / folder
+    d.mkdir(parents=True, exist_ok=True)
+    app = read_app(d)
+    cv_base = win_safe(meta.get("download_base") or "CV", 80) or "CV"
+    cover_base = win_safe(meta.get("cover_base") or "Cover_Letter", 80) or "Cover_Letter"
+    files = {}
+    for key, src, dst in (("cv_docx", f"tailored_v{v}.docx", f"{cv_base}.docx"), ("cv_pdf", f"tailored_v{v}.pdf", f"{cv_base}.pdf"),
+                          ("cv_txt", f"tailored_v{v}.txt", "CV (plain text).txt"), ("cover_docx", "cover_letter.docx", f"{cover_base}.docx"),
+                          ("job", "jd.txt", "Job description.txt"), ("analysis", f"result_v{v}.json", "analysis.json"),
+                          ("original_pdf", "original.pdf", "Original CV.pdf")):
+        if (run_dir / src).exists():
+            shutil.copy(run_dir / src, d / dst)
+            files[key] = dst
+    for inp in run_dir.glob("input.*"):
+        dst = "Original CV" + inp.suffix
+        if not (d / dst).exists():
+            shutil.copy(inp, d / dst)
+        files.setdefault("original", dst)
+    if (run_dir / "kit.json").exists():
+        kit = json.loads((run_dir / "kit.json").read_text(encoding="utf-8"))
+        (d / "Application kit.md").write_text(kit_markdown(kit), encoding="utf-8")
+        shutil.copy(run_dir / "kit.json", d / "kit.json")
+        files["kit"] = "Application kit.md"
+    for old in (app.get("files") or {}).values():          # remove files from an older naming
+        if old not in files.values() and (d / old).exists() and old != "application.json":
+            (d / old).unlink()
+    app.update(run_id=run_id, job_title=meta.get("job_title", ""), company=meta.get("company", ""), jd_url=meta.get("jd_url", ""),
+               created=meta.get("created", ""), updated=meta.get("updated", ""), version=v, mode=meta.get("mode"),
+               fit=meta.get("fit"), match_before=meta.get("match_before"), match_after=meta.get("match_after"), files=files)
+    app.setdefault("status", meta.get("status", "not_applied"))
+    app.setdefault("status_log", meta.get("status_log", []))
+    (d / "application.json").write_text(json.dumps(app, indent=2, ensure_ascii=False), encoding="utf-8")
+    return folder
+
+
+def app_folder_for_run(run_id: str):
+    try:
+        f = read_meta(RUNS / run_id).get("app_folder")
+    except Exception:
+        return None
+    return APPS / f if f and (APPS / f).is_dir() else None
+
+
 def list_runs():
+    """My applications = the folders in applications/ (status lives in each application.json)."""
     out = []
-    for d in sorted(RUNS.iterdir(), reverse=True):
-        try:
-            m = read_meta(d)
-        except Exception:
+    for d in APPS.iterdir():
+        a = read_app(d) if d.is_dir() else {}
+        if not a:
             continue
-        if not m.get("version") or "mode" not in m:
-            continue
-        out.append({"run_id": d.name, "job_title": m.get("job_title", ""), "company": m.get("company", ""),
-                    "fit": m.get("fit"), "match_before": m.get("match_before"), "match_after": m.get("match_after"),
-                    "status": m.get("status", "not_applied"), "created": m.get("created", ""), "updated": m.get("updated", ""),
-                    "jd_url": m.get("jd_url", ""), "version": m.get("version")})
+        out.append({"folder": d.name, "run_id": a.get("run_id", ""), "job_title": a.get("job_title", ""),
+                    "company": a.get("company", ""), "fit": a.get("fit"), "match_before": a.get("match_before"),
+                    "match_after": a.get("match_after"), "status": a.get("status", "not_applied"),
+                    "created": a.get("created", ""), "updated": a.get("updated", ""), "jd_url": a.get("jd_url", ""),
+                    "version": a.get("version"), "has_run": (RUNS / a.get("run_id", "_") / "meta.json").exists()})
+    out.sort(key=lambda r: r["created"] or r["updated"], reverse=True)
     return out
+
+
+def folder_payload(folder: str):
+    """Payload built only from an application folder (if its working run was deleted)."""
+    d = APPS / folder
+    a = read_app(d)
+    f = a.get("files") or {}
+    url = lambda k: f"/applications/{quote(folder)}/{quote(f[k])}" if k in f and (d / f[k]).exists() else None
+    data = json.loads((d / f["analysis"]).read_text(encoding="utf-8")) if url("analysis") else {"scores": {}}
+    kit = json.loads((d / "kit.json").read_text(encoding="utf-8")) if (d / "kit.json").exists() else None
+    return {"run_id": a.get("run_id", ""), "folder": folder, "readonly": True, "version": a.get("version", 1),
+            "mode": a.get("mode", "docx"), "converted": False, "status": a.get("status", "not_applied"),
+            "updated": a.get("updated", ""), "jd_url": a.get("jd_url", ""),
+            "jd_text": (d / f["job"]).read_text(encoding="utf-8") if url("job") else "", "data": data, "kit": kit,
+            "pdf_url": url("cv_pdf"), "docx_url": url("cv_docx"), "txt_url": url("cv_txt"), "preview_url": None,
+            "original_pdf_url": url("original_pdf"), "cover_docx_url": url("cover_docx")}
 
 # --------------------------------------------------------------------------- HTTP
 
@@ -315,6 +427,20 @@ class Handler(BaseHTTPRequestHandler):
             with JOBS_LOCK:
                 job = dict(JOBS.get(p.rsplit("/", 1)[-1]) or {})
             return self.send_json(job or {"status": "error", "error": "unknown job"}, 200 if job else 404)
+        if p.startswith("/api/app/"):
+            folder = unquote(p[len("/api/app/"):])
+            a = read_app(APPS / win_safe(folder, 200))
+            if not a:
+                return self.send_json({"error": "not found"})
+            rid = a.get("run_id", "")
+            if (RUNS / rid / "meta.json").exists():
+                return self.send_json(payload(rid))
+            return self.send_json(folder_payload(win_safe(folder, 200)))
+        if p.startswith("/applications/"):
+            target = (APPS / unquote(p[len("/applications/"):])).resolve()
+            if APPS.resolve() not in target.parents:
+                return self.send_error(403)
+            return self.send_file(target, target.name if q.get("download") else None)
         if p.startswith("/runs/"):
             target = (RUNS / p[len("/runs/"):]).resolve()
             if RUNS.resolve() not in target.parents:
@@ -336,7 +462,8 @@ class Handler(BaseHTTPRequestHandler):
             body = self.read_json()
             routes = {"/api/tailor": self.start_tailor, "/api/refine": self.start_refine, "/api/kit": self.start_kit,
                       "/api/fetch-job": lambda b: self.send_json(fetch_job(b.get("url", ""))),
-                      "/api/clear-cache": self.clear_cache, "/api/run-status": self.run_status}
+                      "/api/clear-cache": self.clear_cache, "/api/run-status": self.run_status,
+                      "/api/open-folder": self.open_folder}
             if self.path in routes:
                 return routes[self.path](body)
             self.send_error(404)
@@ -352,13 +479,27 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"ok": True})
 
     def run_status(self, body):
-        run_dir = RUNS / safe_name(body.get("run_id", ""), 60)
-        if body.get("status") not in STATUSES or not (run_dir / "meta.json").exists():
-            raise ValueError("Bad status or run")
-        meta = read_meta(run_dir)
-        meta["status"] = body["status"]
-        meta.setdefault("status_log", []).append([time.strftime("%Y-%m-%d %H:%M"), body["status"]])
-        write_meta(run_dir, meta)
+        if body.get("status") not in STATUSES:
+            raise ValueError("Bad status")
+        d = None
+        if body.get("folder"):
+            d = APPS / win_safe(body["folder"], 200)
+        elif body.get("run_id"):
+            rid = safe_name(body["run_id"], 60)
+            d = app_folder_for_run(rid) or (APPS / sync_app(rid) if (RUNS / rid / "meta.json").exists() else None)
+        if not d or not (d / "application.json").exists():
+            raise ValueError("Application not found")
+        a = read_app(d)
+        a["status"] = body["status"]
+        a.setdefault("status_log", []).append([time.strftime("%Y-%m-%d %H:%M"), body["status"]])
+        (d / "application.json").write_text(json.dumps(a, indent=2, ensure_ascii=False), encoding="utf-8")
+        self.send_json({"ok": True})
+
+    def open_folder(self, body):
+        d = APPS / win_safe(body["folder"], 200) if body.get("folder") else APPS
+        if not d.is_dir():
+            raise ValueError("Folder not found")
+        os.startfile(str(d))  # opens Windows Explorer
         self.send_json({"ok": True})
 
     def start_tailor(self, body):
@@ -447,7 +588,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json({"job_id": start_job(kit_worker, run_dir, (body.get("options") or {}).get("model", ""))})
 
 
+def migrate_runs():
+    for d in RUNS.iterdir():
+        try:
+            m = read_meta(d)
+            if m.get("version") and "mode" in m and not app_folder_for_run(d.name):
+                sync_app(d.name)
+        except Exception:
+            traceback.print_exc()
+
+
 def main():
+    migrate_runs()
     if not (engine.claude_exe() or os.environ.get("NVIDIA_API_KEY")):
         raise SystemExit("Neither the claude CLI nor NVIDIA_API_KEY is available.")
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)

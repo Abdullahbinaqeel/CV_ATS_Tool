@@ -5,9 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CV Tailor</title>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+<script>
+  (function () {
+    var t = localStorage.getItem('cvt-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
 <style>
   :root { --bg:#f4f5f8; --card:#fff; --ink:#1b1f2a; --mute:#667085; --line:#e3e6ec; --acc:#2b4a7a; --acc2:#3d63a3;
           --green:#1f8f4e; --greenbg:#dcf5e5; --blue:#2c5fb3; --bluebg:#e1ebff; --red:#b4232c; --redbg:#fde4e6; --amber:#9a6200; --amberbg:#fff1d6; }
+  :root { --soft:#f7f8fb; --soft2:#eef1f6; --soft3:#e2e7f0; --navon:#eef2fa; --tint:#f2f6fd; --dash:#c4cbd8; --okbg:#f3fbf6; --okline:#b5e6c6;
+          --warnbg:#fffaf0; --warnline:#f1d9a6; --track:#e6e9ef; --trackb:#b9c4d8; --critbg:#fff5f6; --ink2:#444; --blueline:#c3d5f7; --redline:#f6c3c8;
+          --oldink:#8a2b31; --oldbg:#fff3f4; --newink:#1b4d2e; --newbg:#f1fbf4; --mark:#c8f2d0; --field:#fff; color-scheme:light; }
+  [data-theme=dark] { --bg:#0f141c; --card:#171d27; --ink:#e6e9ef; --ink2:#c9cfda; --mute:#98a2b3; --line:#2a3240; --acc:#7aa2e8; --acc2:#9bbcf5;
+          --green:#5fd08f; --greenbg:#123222; --blue:#8fb4f5; --bluebg:#18284a; --red:#f2868f; --redbg:#3a1a1e; --amber:#f0c060; --amberbg:#3a2c10;
+          --soft:#1d2430; --soft2:#232b38; --soft3:#2c3646; --navon:#22304a; --tint:#1b2638; --dash:#3a4556; --okbg:#122a1d; --okline:#24553a;
+          --warnbg:#2d2410; --warnline:#5a4720; --track:#2a3240; --trackb:#4a5568; --critbg:#2e1519; --blueline:#2c4170; --redline:#5a2a30;
+          --oldink:#f2a0a7; --oldbg:#2e1519; --newink:#9fe3b9; --newbg:#122a1d; --mark:#1f5a35; --field:#11161e; color-scheme:dark; }
+  [data-theme=dark] .primary, [data-theme=dark] .dl:not(.alt) { background:#3d63a3; color:#fff; }
+  [data-theme=dark] .primary:hover { background:#4a72b8; }
+  [data-theme=dark] .frames iframe { background:#fff; }
   * { box-sizing:border-box; }
   body { margin:0; font-family:'Segoe UI', system-ui, sans-serif; background:var(--bg); color:var(--ink); }
   header { padding:12px 28px; background:var(--card); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:5; }
@@ -16,31 +33,35 @@
   header .sub { color:var(--mute); font-size:13px; }
   nav { margin-left:auto; display:flex; gap:4px; }
   nav button { background:none; color:var(--mute); padding:8px 14px; border-radius:8px; }
-  nav button.on { background:#eef2fa; color:var(--acc); }
+  nav button.on { background:var(--navon); color:var(--acc); }
+  .iconbtn { background:var(--soft2); color:var(--ink); width:38px; height:38px; padding:0; border-radius:10px; font-size:17px; display:grid; place-items:center; }
+  .iconbtn:hover { background:var(--soft3); }
+  body.collapsed #viewTailor { grid-template-columns:1fr; }
+  body.collapsed #sidebar { display:none; }
   main { display:grid; grid-template-columns:400px 1fr; gap:20px; padding:20px 28px; align-items:start; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
   .card + .card { margin-top:16px; }
   h2 { font-size:13px; text-transform:uppercase; letter-spacing:.8px; color:var(--mute); margin:0 0 10px; }
   h3 { font-size:14px; margin:16px 0 8px; }
   label.lbl { font-weight:600; font-size:13px; display:block; margin:12px 0 6px; }
-  .drop { border:2px dashed #c4cbd8; border-radius:10px; padding:16px; text-align:center; cursor:pointer; color:var(--mute); font-size:13px; transition:.15s; }
-  .drop.over, .drop:hover { border-color:var(--acc2); background:#f2f6fd; }
-  .drop.has { border-style:solid; border-color:var(--green); color:var(--ink); background:#f3fbf6; }
-  textarea, input[type=text], select { width:100%; border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; font-size:13px; background:#fff; }
+  .drop { border:2px dashed var(--dash); border-radius:10px; padding:16px; text-align:center; cursor:pointer; color:var(--mute); font-size:13px; transition:.15s; }
+  .drop.over, .drop:hover { border-color:var(--acc2); background:var(--tint); }
+  .drop.has { border-style:solid; border-color:var(--green); color:var(--ink); background:var(--okbg); }
+  textarea, input[type=text], select { width:100%; border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; font-size:13px; background:var(--field); }
   textarea { resize:vertical; }
   button { font:inherit; border:0; border-radius:8px; padding:10px 16px; cursor:pointer; font-weight:600; }
   button:disabled { opacity:.55; cursor:wait; }
   .primary { background:var(--acc); color:#fff; width:100%; margin-top:16px; font-size:15px; padding:12px; }
   .primary:hover { background:var(--acc2); }
-  .ghost { background:#eef1f6; color:var(--ink); }
-  .ghost:hover { background:#e2e7f0; }
+  .ghost { background:var(--soft2); color:var(--ink); }
+  .ghost:hover { background:var(--soft3); }
   .link { background:none; color:var(--acc2); padding:0; font-size:12px; font-weight:600; }
   .err { color:var(--red); background:var(--redbg); padding:10px; border-radius:8px; font-size:13px; margin-top:12px; display:none; white-space:pre-wrap; }
   .note { font-size:12px; color:var(--mute); margin-top:6px; line-height:1.45; }
   .box { border-radius:10px; padding:10px 12px; font-size:13px; margin-top:10px; line-height:1.45; }
-  .box.ok { background:#f3fbf6; border:1px solid #b5e6c6; }
-  .box.warn { background:#fffaf0; border:1px solid #f1d9a6; }
-  .saved { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#f3fbf6; border:1px solid #b5e6c6; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:13px; }
+  .box.ok { background:var(--okbg); border:1px solid var(--okline); }
+  .box.warn { background:var(--warnbg); border:1px solid var(--warnline); }
+  .saved { display:flex; justify-content:space-between; align-items:center; gap:10px; background:var(--okbg); border:1px solid var(--okline); border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:13px; }
   .saved small { color:var(--mute); }
   .radio { display:flex; gap:8px; align-items:flex-start; font-size:13px; margin:6px 0; cursor:pointer; }
   .radio input { margin-top:3px; } .radio small { color:var(--mute); display:block; }
@@ -48,7 +69,7 @@
   .empty b { display:block; font-size:18px; color:var(--ink); margin-bottom:6px; }
   .empty ul { text-align:left; display:inline-block; margin-top:14px; }
   .progress { text-align:center; padding:70px 20px; display:none; }
-  .spinner { width:38px; height:38px; border:4px solid #dde3ee; border-top-color:var(--acc); border-radius:50%; margin:0 auto 16px; animation:spin 1s linear infinite; }
+  .spinner { width:38px; height:38px; border:4px solid var(--track); border-top-color:var(--acc); border-radius:50%; margin:0 auto 16px; animation:spin 1s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
   .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:-4px 0 16px; flex-wrap:wrap; }
   .tab { background:none; border-radius:0; padding:10px 12px; color:var(--mute); border-bottom:2px solid transparent; }
@@ -59,23 +80,23 @@
   .topbar select { width:auto; margin-left:auto; }
   .fit-head { display:flex; gap:18px; align-items:center; }
   .ring { --v:0; --c:var(--acc); width:92px; height:92px; border-radius:50%; flex:none; display:grid; place-items:center;
-          background:conic-gradient(var(--c) calc(var(--v) * 1%), #e6e9ef 0); }
-  .ring span { width:72px; height:72px; border-radius:50%; background:#fff; display:grid; place-items:center; font-size:22px; font-weight:700; }
+          background:conic-gradient(var(--c) calc(var(--v) * 1%), var(--track) 0); }
+  .ring span { width:72px; height:72px; border-radius:50%; background:var(--card); display:grid; place-items:center; font-size:22px; font-weight:700; }
   .verdict { display:inline-block; font-size:12px; font-weight:700; padding:3px 10px; border-radius:20px; text-transform:uppercase; letter-spacing:.6px; }
   .v-strong { background:var(--greenbg); color:var(--green); } .v-good { background:var(--bluebg); color:var(--blue); }
   .v-partial { background:var(--amberbg); color:var(--amber); } .v-weak, .v-unknown { background:var(--redbg); color:var(--red); }
   .scores { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
-  .score { background:#f7f8fb; border-radius:10px; padding:12px 14px; }
+  .score { background:var(--soft); border-radius:10px; padding:12px 14px; }
   .score .n { font-size:26px; font-weight:700; } .score .n small { font-size:15px; color:var(--mute); font-weight:600; }
   .score .t { font-size:12px; color:var(--mute); }
-  .bar { height:6px; background:#e6e9ef; border-radius:4px; margin-top:6px; overflow:hidden; position:relative; }
+  .bar { height:6px; background:var(--track); border-radius:4px; margin-top:6px; overflow:hidden; position:relative; }
   .bar i { position:absolute; left:0; top:0; height:100%; background:var(--acc); border-radius:4px; }
-  .bar i.before { background:#b9c4d8; }
+  .bar i.before { background:var(--trackb); }
   details { font-size:13px; margin-top:10px; } summary { cursor:pointer; color:var(--acc2); font-weight:600; }
   .flag { border-left:4px solid; border-radius:8px; padding:10px 12px; margin:8px 0; font-size:13px; line-height:1.45; }
-  .flag.critical { border-color:var(--red); background:#fff5f6; } .flag.warning { border-color:#e0a100; background:#fffaf0; }
+  .flag.critical { border-color:var(--red); background:var(--critbg); } .flag.warning { border-color:#e0a100; background:var(--warnbg); }
   .flag .ft { font-weight:700; margin-bottom:4px; } .flag .ft small { font-weight:600; color:var(--mute); text-transform:uppercase; font-size:11px; margin-left:6px; }
-  .flag b { color:#444; }
+  .flag b { color:var(--ink2); }
   .okmsg { background:var(--greenbg); color:var(--green); border-radius:8px; padding:10px 12px; font-size:13px; margin:8px 0; }
   ul.clean { margin:6px 0 0; padding-left:18px; font-size:13px; } ul.clean li { margin:4px 0; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
@@ -86,41 +107,41 @@
   .p-partial, .p-warn, .p-interview { background:var(--amberbg); color:var(--amber); }
   .p-unmet, .p-fail, .p-missing, .p-rejected { background:var(--redbg); color:var(--red); }
   .p-info, .p-already_present, .p-applied { background:var(--bluebg); color:var(--blue); }
-  .p-not_applied { background:#eef1f6; color:var(--mute); }
+  .p-not_applied { background:var(--soft2); color:var(--mute); }
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
   .chip { font-size:12px; padding:4px 9px; border-radius:20px; border:1px solid transparent; }
-  .chip.added { background:var(--greenbg); color:var(--green); border-color:#b5e6c6; }
-  .chip.already_present { background:var(--bluebg); color:var(--blue); border-color:#c3d5f7; }
-  .chip.missing { background:var(--redbg); color:var(--red); border-color:#f6c3c8; }
+  .chip.added { background:var(--greenbg); color:var(--green); border-color:var(--okline); }
+  .chip.already_present { background:var(--bluebg); color:var(--blue); border-color:var(--blueline); }
+  .chip.missing { background:var(--redbg); color:var(--red); border-color:var(--redline); }
   .chip.high { font-weight:700; }
   .legend { font-size:12px; color:var(--mute); margin:8px 0 0; display:flex; gap:14px; flex-wrap:wrap; }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
   .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
   .toolbar a { text-decoration:none; }
   .dl { background:var(--acc); color:#fff; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; text-decoration:none; }
-  .dl.alt { background:#eef1f6; color:var(--ink); }
-  .seg { display:inline-flex; background:#eef1f6; border-radius:8px; padding:3px; margin-left:auto; }
+  .dl.alt { background:var(--soft2); color:var(--ink); }
+  .seg { display:inline-flex; background:var(--soft2); border-radius:8px; padding:3px; margin-left:auto; }
   .seg button { background:none; padding:6px 12px; font-size:12px; color:var(--mute); }
-  .seg button.on { background:#fff; color:var(--acc); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .seg button.on { background:var(--field); color:var(--acc); box-shadow:0 1px 2px rgba(0,0,0,.08); }
   .frames { display:grid; gap:10px; }
   .frames.two { grid-template-columns:1fr 1fr; }
-  .frames iframe { width:100%; height:1000px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .frames iframe { width:100%; height:1000px; border:1px solid var(--line); border-radius:8px; background:var(--field); }
   .frames .cap { font-size:12px; color:var(--mute); margin-bottom:4px; font-weight:600; }
   .refine { display:flex; gap:8px; margin-top:8px; } .refine textarea, .refine input { flex:1; }
   .quick { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
-  .quick button { background:#f2f6fd; color:var(--acc2); font-size:12px; padding:5px 10px; border-radius:20px; font-weight:600; }
+  .quick button { background:var(--tint); color:var(--acc2); font-size:12px; padding:5px 10px; border-radius:20px; font-weight:600; }
   .diff { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; font-size:13px; line-height:1.5; }
-  .diff .old { color:#8a2b31; background:#fff3f4; text-decoration:line-through; text-decoration-color:#e3a1a7; padding:4px 6px; border-radius:6px; margin-bottom:6px; }
-  .diff .new { color:#1b4d2e; background:#f1fbf4; padding:4px 6px; border-radius:6px; }
+  .diff .old { color:var(--oldink); background:var(--oldbg); text-decoration:line-through; text-decoration-color:var(--redline); padding:4px 6px; border-radius:6px; margin-bottom:6px; }
+  .diff .new { color:var(--newink); background:var(--newbg); padding:4px 6px; border-radius:6px; }
   .diff .tag { font-size:11px; font-weight:700; color:var(--mute); text-transform:uppercase; margin-bottom:4px; }
-  mark.kw { background:#c8f2d0; border-radius:2px; padding:0 1px; }
+  mark.kw { background:var(--mark); border-radius:2px; padding:0 1px; }
   .kitblock { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:10px 0; }
   .kitblock .kh { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-weight:700; font-size:14px; }
   .kitblock .kh .sp { margin-left:auto; }
   .kitblock pre { white-space:pre-wrap; font:inherit; font-size:13px; line-height:1.55; margin:0; }
-  .copy { background:#eef1f6; font-size:12px; padding:5px 10px; }
+  .copy { background:var(--soft2); font-size:12px; padding:5px 10px; }
   .counts { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
-  .counts div { background:#f7f8fb; border-radius:10px; padding:10px 14px; min-width:110px; }
+  .counts div { background:var(--soft); border-radius:10px; padding:10px 14px; min-width:110px; }
   .counts b { font-size:22px; display:block; } .counts span { font-size:12px; color:var(--mute); }
   .hidden { display:none !important; }
   @media (max-width:1100px) { main { grid-template-columns:1fr; } .frames.two { grid-template-columns:1fr; } .scores { grid-template-columns:1fr; } }
@@ -128,13 +149,15 @@
 </head>
 <body>
 <header>
+  <button class="iconbtn" id="sideBtn" title="Show / hide the input panel">☰</button>
   <img src="/static/logo.svg" alt="">
   <h1>CV Tailor</h1><span class="sub">Tailor your CV to any job. Keeps your formatting, stays honest.</span>
   <nav><button class="on" data-view="tailor">Tailor</button><button data-view="apps">My applications <span id="appCount"></span></button></nav>
+  <button class="iconbtn" id="themeBtn" title="Light / dark theme">🌙</button>
 </header>
 
 <main id="viewTailor">
-  <section>
+  <section id="sidebar">
     <div class="card">
       <h2>1 · Your CV</h2>
       <div class="saved hidden" id="savedCv"><div>Saved CV: <b id="savedName"></b><br><small id="savedMeta"></small></div><button class="link" id="forgetCv">Forget</button></div>
@@ -291,7 +314,9 @@
 
 <main id="viewApps" class="hidden" style="grid-template-columns:1fr">
   <div class="card">
-    <h2>My applications</h2>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><h2 style="margin:0">My applications</h2>
+      <span class="note" style="margin:0">Saved in the <b>applications</b> folder of this app, one folder per job.</span>
+      <button class="ghost" id="openAppsDir" style="margin-left:auto;padding:7px 12px">Open folder</button></div>
     <div class="counts" id="counts"></div>
     <table><thead><tr><th>Date</th><th>Job</th><th>Company</th><th>Fit</th><th>CV match</th><th>Status</th><th></th></tr></thead><tbody id="appsTable"></tbody></table>
     <div class="note" id="appsEmpty"></div>
@@ -485,7 +510,7 @@ $('kitBtn').onclick = async () => {
 
 $('status').onchange = async () => {
   if (!current) return;
-  await post('/api/run-status', { run_id: current.run_id, status: $('status').value });
+  await post('/api/run-status', current.folder ? { folder: current.folder, status: $('status').value } : { run_id: current.run_id, status: $('status').value });
   current.status = $('status').value; refreshCount();
 };
 
@@ -567,6 +592,9 @@ function render(res, tab) {
   $('sugList').innerHTML = (d.suggestions || []).map(s => `<li>${esc(s)}</li>`).join('') || '<li>None. Your CV covers the job description.</li>';
 
   renderKit(res);
+  const ro = !!res.readonly;
+  ['refineBtn', 'kitBtn'].forEach(id => $(id).disabled = ro);
+  document.querySelectorAll('#quick button').forEach(b => b.disabled = ro);
   if (tab) document.querySelector(`.tab[data-tab=${tab}]`).click();
 }
 
@@ -626,16 +654,42 @@ async function loadApps() {
       <td>${esc(r.company || '-')}</td>
       <td>${r.fit == null ? '-' : r.fit + '%'}</td>
       <td>${r.match_before ?? '-'}% → <b>${r.match_after ?? '-'}%</b></td>
-      <td><select data-run="${r.run_id}" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
-      <td><button class="ghost" data-open="${r.run_id}" style="padding:6px 12px">Open</button></td></tr>`).join('');
-  document.querySelectorAll('#appsTable select').forEach(s => s.onchange = () => post('/api/run-status', { run_id: s.dataset.run, status: s.value }).then(loadApps));
+      <td><select data-run="${esc(r.folder)}" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td style="white-space:nowrap"><button class="ghost" data-open="${esc(r.folder)}" style="padding:6px 12px">Open</button>
+        <button class="ghost" data-dir="${esc(r.folder)}" style="padding:6px 12px" title="Open this folder in Explorer">📁</button></td></tr>`).join('');
+  document.querySelectorAll('#appsTable select').forEach(s => s.onchange = () => post('/api/run-status', { folder: s.dataset.run, status: s.value }).then(loadApps));
+  document.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => post('/api/open-folder', { folder: b.dataset.dir }).catch(e => alertBox(e.message)));
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = async () => {
-    const res = await (await fetch('/api/run/' + b.dataset.open)).json();
+    const res = await (await fetch('/api/app/' + encodeURIComponent(b.dataset.open))).json();
+    if (res.error) return;
     document.querySelector('nav button[data-view=tailor]').click();
     render(res, 'ov');
     $('jdText').value = res.jd_text || ''; $('jdUrl').value = res.jd_url || '';
   });
 }
+
+function alertBox(msg) { console.log(msg); }
+$('openAppsDir').onclick = () => post('/api/open-folder', {});
+
+// ---------- side panel + theme
+function setCollapsed(on) {
+  document.body.classList.toggle('collapsed', on);
+  localStorage.setItem('cvt-collapsed', on ? '1' : '0');
+  $('sideBtn').textContent = on ? '☰' : '⟨';
+  $('sideBtn').title = on ? 'Show the input panel' : 'Hide the input panel';
+}
+$('sideBtn').onclick = () => {
+  if ($('viewTailor').classList.contains('hidden')) document.querySelector('nav button[data-view=tailor]').click();
+  setCollapsed(!document.body.classList.contains('collapsed'));
+};
+setCollapsed(localStorage.getItem('cvt-collapsed') === '1');
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('cvt-theme', t);
+  $('themeBtn').textContent = t === 'dark' ? '☀️' : '🌙';
+}
+$('themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+setTheme(document.documentElement.dataset.theme || 'light');
 
 loadState(true);
 </script>
