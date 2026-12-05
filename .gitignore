@@ -1,3 +1,4 @@
 .env
 runs/
+cache/
 __pycache__/

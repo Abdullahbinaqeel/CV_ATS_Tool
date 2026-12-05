@@ -19,3 +19,8 @@ Every run is saved in `runs/<date-time>/`: original text, JD, JSON result, and e
 Pick one in the UI:
 - **Claude Code**: uses your local `claude` login (`claude -p`), with Opus/Sonnet/Haiku to choose from.
 - **NVIDIA Nemotron 3 Ultra**: copy `.env.example` to `.env` and set `NVIDIA_API_KEY`. `.env` is git-ignored.
+
+## Job links, job fit and saved CV
+- **Job link**: paste a LinkedIn job link (or Greenhouse, Lever, company career pages and other sites) and press Fetch. The job text fills in so you can check it. Some sites (e.g. Indeed) block automatic access; paste the text for those.
+- **Job fit**: a 0-100 fit score, a strong/good/partial/weak verdict, your experience worked out from your CV dates, reasons you fit, and red flags. A **red alert** means a required item isn't met (e.g. 3+ years asked, you have 1.5). A **warning** means it's preferred or unclear (e.g. location).
+- **Saved CV**: your last uploaded CV and last tailored result are kept in `cache/` and come back when you reopen the app. Choose "Start from: my last tailored CV" to build on it. "Forget" removes the saved CV. `cache/` is git-ignored.

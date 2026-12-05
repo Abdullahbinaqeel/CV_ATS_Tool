@@ -25,6 +25,9 @@ ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 RUNS = ROOT / "runs"
 RUNS.mkdir(exist_ok=True)
+CACHE = ROOT / "cache"          # saved CV + last run (personal data, git-ignored)
+CACHE.mkdir(exist_ok=True)
+STATE_FILE = CACHE / "state.json"
 
 
 def load_env():
@@ -69,10 +72,31 @@ def extract_text(name: str, data: bytes) -> str:
 
 SCHEMA = {
     "type": "object",
-    "required": ["job_title", "company", "keywords", "match_before", "match_after", "cv", "changes", "suggestions"],
+    "required": ["job_title", "company", "fit_score", "fit_verdict", "fit_summary", "candidate_years", "strengths",
+                 "red_flags", "keywords", "match_before", "match_after", "cv", "changes", "suggestions"],
     "properties": {
         "job_title": {"type": "string"},
-        "company": {"type": "string"},
+        "company": {"type": "string", "description": "Company name, or empty string if the JD does not name it"},
+        "fit_score": {"type": "integer", "description": "0-100 how relevant the candidate is for this job overall"},
+        "fit_verdict": {"type": "string", "enum": ["strong", "good", "partial", "weak"]},
+        "fit_summary": {"type": "string", "description": "2-3 plain sentences on overall fit"},
+        "candidate_years": {"type": "string", "description": "Professional experience computed from CV dates, with the calculation"},
+        "strengths": {"type": "array", "items": {"type": "string"}, "description": "3-5 strongest reasons the candidate fits"},
+        "red_flags": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["severity", "area", "requirement", "candidate", "advice"],
+                "properties": {
+                    "severity": {"type": "string", "enum": ["critical", "warning"]},
+                    "area": {"type": "string", "enum": ["experience", "education", "certification", "location", "work_authorization",
+                                                         "language", "seniority", "skills", "other"]},
+                    "requirement": {"type": "string", "description": "What the job asks for (quote it)"},
+                    "candidate": {"type": "string", "description": "What the CV actually shows"},
+                    "advice": {"type": "string", "description": "How to handle it (cover letter, interview) or whether to still apply"},
+                },
+            },
+        },
         "match_before": {"type": "integer", "description": "0-100 estimated keyword match of ORIGINAL CV"},
         "match_after": {"type": "integer", "description": "0-100 estimated keyword match of TAILORED CV"},
         "keywords": {
@@ -140,6 +164,13 @@ SCHEMA = {
 SYSTEM_PROMPT = """You are an expert technical recruiter and ATS (applicant tracking system) resume writer.
 You tailor a candidate's CV to a specific job description. You output ONLY the structured JSON requested.
 
+STEP 0 - Job fit check (be honest, this protects the candidate's time):
+- Compute the candidate's professional experience from the CV dates up to TODAY (date given in the message). Count overlapping roles once. Do not count education; count internships/research only as "related", and say so.
+- Compare against every hard requirement in the JD: years of experience, degree/field, certifications/licences, location/on-site/relocation, visa/work authorisation/citizenship, security clearance, languages, seniority or people-management, and must-have technologies with no evidence.
+- red_flags: "critical" when a stated required item is clearly not met (e.g. JD says 3+ years, CV shows about 1.5 years). "warning" when it is a preferred item, partly met, or unclear from the CV (e.g. JD needs on-site in Berlin, CV location is Lahore). Quote the requirement, state what the CV shows, give practical advice. Empty list if none.
+- fit_score: 0-100 overall relevance (skills, level, domain, red flags), separate from keyword match. fit_verdict: strong >= 80, good 65-79, partial 45-64, weak < 45.
+- Never hide or soften red flags in the CV itself, and never change dates to close a gap.
+
 STEP 1 - Keyword extraction from the job description:
 - Pull 15-35 keywords: hard skills, tools/technologies, domain terms, qualifications/certifications, key responsibilities, and a few soft skills.
 - Use the JD's exact wording (ATS systems match literally). Where useful, keep acronym and full form together, e.g. "Retrieval-Augmented Generation (RAG)".
@@ -163,14 +194,17 @@ STEP 3 - Report:
 """
 
 
-def build_prompt(cv_text: str, jd_text: str, opts: dict) -> str:
+def build_prompt(cv_text: str, jd_text: str, opts: dict, base_text: str | None = None) -> str:
     pages = opts.get("pages") or "2"
     extra = (opts.get("notes") or "").strip()
     parts = [
+        f"Today is {time.strftime('%d %B %Y')}.",
         f"Target length: {pages} page(s) when printed on A4.",
         f"Extra instructions from the candidate: {extra}" if extra else "",
         "<job_description>\n" + jd_text + "\n</job_description>",
         "<original_cv>\n" + cv_text + "\n</original_cv>",
+        ("Start from this previously tailored version of the CV (keep its improvements where they still fit this job), "
+         "but fact-check everything against <original_cv>:\n<current_cv>\n" + base_text + "\n</current_cv>") if base_text else "",
         "Tailor the CV now and return the JSON.",
     ]
     return "\n\n".join(p for p in parts if p)
@@ -178,9 +212,10 @@ def build_prompt(cv_text: str, jd_text: str, opts: dict) -> str:
 
 def build_refine_prompt(prev: dict, jd_text: str, cv_text: str, instruction: str) -> str:
     return "\n\n".join([
+        f"Today is {time.strftime('%d %B %Y')}.",
         "Here is a CV you already tailored (JSON), the job description, and the ORIGINAL CV for fact-checking.",
         "Apply the candidate's change request and return the full updated JSON (same schema). "
-        "All truthfulness rules still apply - check facts against the original CV. Update keywords/changes/scores to match.",
+        "All truthfulness rules still apply - check facts against the original CV. Update keywords/changes/scores/fit/red flags to match.",
         "<change_request>\n" + instruction + "\n</change_request>",
         "<job_description>\n" + jd_text + "\n</job_description>",
         "<original_cv>\n" + cv_text + "\n</original_cv>",
@@ -270,12 +305,201 @@ def run_engine(prompt: str, opts: dict, workdir: Path) -> dict:
     else:
         data = run_claude(prompt, opts.get("model") or None, workdir)
     for k, default in (("keywords", []), ("changes", []), ("suggestions", []), ("job_title", ""), ("company", ""),
-                       ("match_before", 0), ("match_after", 0)):
+                       ("match_before", 0), ("match_after", 0), ("fit_score", 0), ("fit_verdict", "partial"),
+                       ("fit_summary", ""), ("candidate_years", ""), ("strengths", []), ("red_flags", [])):
         data.setdefault(k, default)
     if not isinstance(data.get("cv"), dict) or not data["cv"].get("sections"):
         raise RuntimeError("The model returned an incomplete CV. Try again or switch engine.")
     return data
 
+
+# --------------------------------------------------------------------------- job link fetching
+
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+
+
+def http_get(url: str, tries: int = 3) -> str:
+    import urllib.error
+    for i in range(tries):
+        try:
+            return _http_get(url)
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or i == tries - 1:
+                raise
+            time.sleep(3 * (i + 1))
+
+
+def _http_get(url: str) -> str:
+    import gzip
+    import urllib.request
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml,*/*",
+                                               "Accept-Language": "en-US,en;q=0.9", "Accept-Encoding": "gzip"})
+    with urllib.request.urlopen(req, timeout=25) as r:
+        raw = r.read()
+        if r.headers.get("Content-Encoding") == "gzip":
+            raw = gzip.decompress(raw)
+        charset = r.headers.get_content_charset() or "utf-8"
+    return raw.decode(charset, errors="replace")
+
+
+def html_to_text(fragment: str) -> str:
+    t = re.sub(r"(?is)<(script|style|noscript|svg|nav|footer|header|form)\b.*?</\1>", " ", fragment)
+    t = re.sub(r"(?i)<li[^>]*>", "\n- ", t)
+    t = re.sub(r"(?i)<br\s*/?>|</(p|div|li|h[1-6]|tr|ul|ol|section)>", "\n", t)
+    t = re.sub(r"<[^>]+>", " ", t)
+    t = html.unescape(t).replace("\xa0", " ")
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r"\n\s*\n+", "\n\n", "\n".join(l.strip() for l in t.splitlines()))
+    return t.strip()
+
+
+def _first(m):
+    return html_to_text(m.group(1)) if m else ""
+
+
+def _jsonld_job(page: str):
+    for block in re.findall(r'(?is)<script[^>]+application/ld\+json[^>]*>(.*?)</script>', page):
+        try:
+            data = json.loads(block.strip())
+        except Exception:
+            continue
+        stack = data if isinstance(data, list) else [data]
+        while stack:
+            d = stack.pop()
+            if isinstance(d, list):
+                stack.extend(d)
+                continue
+            if not isinstance(d, dict):
+                continue
+            if "@graph" in d:
+                stack.extend(d["@graph"] if isinstance(d["@graph"], list) else [d["@graph"]])
+            t = d.get("@type")
+            if t == "JobPosting" or (isinstance(t, list) and "JobPosting" in t):
+                return d
+    return None
+
+
+def _ld_location(job: dict) -> str:
+    locs = job.get("jobLocation") or []
+    locs = locs if isinstance(locs, list) else [locs]
+    out = []
+    for l in locs:
+        a = (l or {}).get("address") or {}
+        if isinstance(a, dict):
+            out.append(", ".join(x for x in (a.get("addressLocality"), a.get("addressRegion"), a.get("addressCountry"))
+                                 if isinstance(x, str) and x))
+    if job.get("jobLocationType"):
+        out.append(str(job["jobLocationType"]))
+    return "; ".join(o for o in out if o)
+
+
+def fetch_job(url: str) -> dict:
+    url = (url or "").strip()
+    u = urlparse(url)
+    if u.scheme not in ("http", "https") or not u.netloc:
+        raise ValueError("Paste a full job link starting with https://")
+    host = u.netloc.lower()
+    try:
+        if "linkedin.com" in host:
+            m = re.search(r"currentJobId=(\d+)", url) or re.search(r"/jobs/view/(?:[^/?#]*?-)?(\d{6,})", url) \
+                or re.search(r"(\d{8,})", u.path)
+            if not m:
+                raise ValueError("Could not find the job id in that LinkedIn link. Open the job and copy its link.")
+            page = http_get(f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{m.group(1)}")
+            title = _first(re.search(r'(?is)<h2[^>]*top-card-layout__title[^>]*>(.*?)</h2>', page))
+            company = _first(re.search(r'(?is)topcard__org-name-link[^>]*>(.*?)</a>', page))
+            location = _first(re.search(r'(?is)topcard__flavor topcard__flavor--bullet[^>]*>(.*?)</span>', page))
+            desc = _first(re.search(r'(?is)show-more-less-html__markup[^>]*>(.*?)</div>', page))
+            criteria = re.findall(r'(?is)description__job-criteria-subheader[^>]*>(.*?)</h3>.*?'
+                                  r'description__job-criteria-text[^>]*>(.*?)</span>', page)
+            extra = [f"{html_to_text(a)}: {html_to_text(b)}" for a, b in criteria]
+            source = "LinkedIn"
+        else:
+            page = http_get(url)
+            job = _jsonld_job(page)
+            if job:
+                org = job.get("hiringOrganization") or {}
+                title = html_to_text(str(job.get("title") or ""))
+                company = org.get("name", "") if isinstance(org, dict) else str(org)
+                location = _ld_location(job)
+                desc = html_to_text(str(job.get("description") or ""))
+                extra = []
+                for key, lbl in (("employmentType", "Employment type"), ("experienceRequirements", "Experience"),
+                                 ("educationRequirements", "Education"), ("qualifications", "Qualifications"),
+                                 ("skills", "Skills")):
+                    v = job.get(key)
+                    if v:
+                        v = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)
+                        extra.append(f"{lbl}: {html_to_text(v)[:500]}")
+            else:
+                title = _first(re.search(r'(?is)<meta[^>]+property="og:title"[^>]+content="([^"]*)"', page)) \
+                    or _first(re.search(r"(?is)<title>(.*?)</title>", page))
+                company, location, extra = "", "", []
+                main = re.search(r"(?is)<main\b.*?</main>", page) or re.search(r"(?is)<body\b.*?</body>", page)
+                desc = html_to_text(main.group(0) if main else page)
+            source = host.removeprefix("www.")
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise RuntimeError(f"Could not open that page ({exc}). The site may block automatic access - paste the job text instead.")
+    if len(desc) < 200:
+        raise RuntimeError("That page did not show a job description (it may need a login or block bots). "
+                           "Paste the job text instead.")
+    desc = desc[:20000]
+    head = [x for x in (f"Job title: {title}" if title else "", f"Company: {company}" if company else "",
+                        f"Location: {location}" if location else "") if x]
+    text = "\n".join(head + extra) + "\n\n" + desc
+    return {"title": title, "company": company, "location": location, "source": source, "url": url, "text": text.strip()}
+
+# --------------------------------------------------------------------------- cache (saved CV + last run)
+
+def load_state() -> dict:
+    try:
+        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def save_state(**kw):
+    st = load_state()
+    st.update(kw)
+    STATE_FILE.write_text(json.dumps(st, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def cv_to_text(data: dict) -> str:
+    cv = data.get("cv", {})
+    lines = [cv.get("name", ""), cv.get("headline", ""), " | ".join(cv.get("contact") or []), ""]
+    for sec in cv.get("sections", []):
+        lines.append(sec.get("title", "").upper())
+        lines += sec.get("paragraphs") or []
+        for e in sec.get("entries") or []:
+            head = " - ".join(x for x in (e.get("heading"), e.get("subheading")) if x)
+            if e.get("date"):
+                head += f" ({e['date']})"
+            if head.strip():
+                lines.append(head)
+            if e.get("text"):
+                lines.append(e["text"])
+            lines += [f"- {b}" for b in e.get("bullets") or []]
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
+def last_payload():
+    st = load_state()
+    rid = st.get("last_run")
+    if not rid or not (RUNS / rid / "meta.json").exists():
+        return None
+    meta = json.loads((RUNS / rid / "meta.json").read_text(encoding="utf-8"))
+    v = meta.get("version", 0)
+    rf = RUNS / rid / f"result_v{v}.json"
+    if not v or not rf.exists():
+        return None
+    pay = job_payload(rid, v, json.loads(rf.read_text(encoding="utf-8")))
+    pay["updated"] = meta.get("updated", "")
+    pay["jd_text"] = (RUNS / rid / "jd.txt").read_text(encoding="utf-8")
+    pay["jd_url"] = meta.get("jd_url", "")
+    return pay
 
 # --------------------------------------------------------------------------- rendering
 
@@ -515,7 +739,9 @@ def tailor_worker(jid: str, job_dir: Path, opts: dict, refine: str | None = None
             prompt = build_refine_prompt(prev, jd_text, cv_text, refine)
             set_job(jid, step=f"{engine_name(opts)} is applying your changes...")
         else:
-            prompt = build_prompt(cv_text, jd_text, opts)
+            base_file = job_dir / "base_cv.txt"
+            base_text = base_file.read_text(encoding="utf-8") if base_file.exists() else None
+            prompt = build_prompt(cv_text, jd_text, opts, base_text)
             set_job(jid, step=f"{engine_name(opts)} is reading the job description and tailoring your CV...")
         data = run_engine(prompt, opts, job_dir)
         version = meta["version"] + 1
@@ -523,6 +749,7 @@ def tailor_worker(jid: str, job_dir: Path, opts: dict, refine: str | None = None
         write_outputs(job_dir, data, version)
         meta.update(version=version, opts=opts, updated=time.strftime("%Y-%m-%d %H:%M:%S"))
         meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        save_state(last_run=job_dir.name)
         set_job(jid, status="done", step="Done", result=job_payload(job_dir.name, version, data))
     except Exception as exc:
         traceback.print_exc()
@@ -576,6 +803,13 @@ class Handler(BaseHTTPRequestHandler):
         p = url.path
         if p in ("/", "/index.html"):
             return self.send_file(STATIC / "index.html")
+        if p == "/api/state":
+            st = load_state()
+            cv = st.get("cv") or {}
+            return self.send_json({
+                "cv": {"name": cv.get("name"), "saved": cv.get("saved"), "chars": len(cv.get("text", ""))} if cv.get("text") else None,
+                "last": last_payload(),
+            })
         if p.startswith("/api/job/"):
             jid = p.rsplit("/", 1)[-1]
             with JOBS_LOCK:
@@ -607,6 +841,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.start_tailor(body)
             if self.path == "/api/refine":
                 return self.start_refine(body)
+            if self.path == "/api/fetch-job":
+                return self.send_json(fetch_job(body.get("url", "")))
+            if self.path == "/api/clear-cache":
+                if body.get("what") == "all":
+                    STATE_FILE.unlink(missing_ok=True)
+                else:
+                    save_state(cv=None)
+                return self.send_json({"ok": True})
             self.send_error(404)
         except Exception as exc:
             traceback.print_exc()
@@ -614,15 +856,30 @@ class Handler(BaseHTTPRequestHandler):
 
     def start_tailor(self, body):
         cv_text = (body.get("cv_text") or "").strip()
+        cv_name = "Pasted CV text"
         if body.get("cv_file"):
             f = body["cv_file"]
             cv_text = extract_text(f["name"], base64.b64decode(f["b64"]))
+            cv_name = f["name"]
+        if cv_text:
+            if len(cv_text) >= 50:
+                save_state(cv={"name": cv_name, "text": cv_text, "saved": time.strftime("%Y-%m-%d %H:%M")})
+        else:
+            cv_text = (load_state().get("cv") or {}).get("text", "")
+        base_text = None
+        if body.get("base") == "last":
+            last = last_payload()
+            if last:
+                base_text = cv_to_text(last["data"])
         jd_text = (body.get("jd_text") or "").strip()
+        jd_url = (body.get("jd_url") or "").strip()
+        if jd_url and len(jd_text) < 50:
+            jd_text = fetch_job(jd_url)["text"]
         if body.get("jd_file"):
             f = body["jd_file"]
             jd_text = (jd_text + "\n\n" + extract_text(f["name"], base64.b64decode(f["b64"]))).strip()
         if len(cv_text) < 50:
-            raise ValueError("Could not read enough text from the CV (is it a scanned image PDF?). Try DOCX or paste the text.")
+            raise ValueError("No CV yet, or not enough text in it (is it a scanned image PDF?). Try DOCX or paste the text.")
         if len(jd_text) < 50:
             raise ValueError("Please paste or upload the job description.")
         run_id = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
@@ -630,10 +887,12 @@ class Handler(BaseHTTPRequestHandler):
         job_dir.mkdir(parents=True)
         (job_dir / "cv_original.txt").write_text(cv_text, encoding="utf-8")
         (job_dir / "jd.txt").write_text(jd_text, encoding="utf-8")
+        if base_text:
+            (job_dir / "base_cv.txt").write_text(base_text, encoding="utf-8")
         opts = body.get("options") or {}
         first_line = next((l.strip() for l in cv_text.splitlines() if l.strip()), "CV")
         safe = re.sub(r"[^\w\- ]", "", first_line)[:40].strip().replace(" ", "_") or "CV"
-        (job_dir / "meta.json").write_text(json.dumps({"version": 0, "download_base": f"{safe}_Tailored_CV"}), encoding="utf-8")
+        (job_dir / "meta.json").write_text(json.dumps({"version": 0, "download_base": f"{safe}_Tailored_CV", "jd_url": jd_url}), encoding="utf-8")
         jid = uuid.uuid4().hex
         set_job(jid, status="running", step="Starting...")
         threading.Thread(target=tailor_worker, args=(jid, job_dir, opts), daemon=True).start()

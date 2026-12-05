@@ -67,6 +67,24 @@
   .refine { display:flex; gap:8px; margin-top:10px; }
   .refine textarea { flex:1; }
   .hidden { display:none !important; }
+  .saved { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#f3fbf6; border:1px solid #b5e6c6; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:13px; }
+  .saved small { color:var(--mute); }
+  .radio { display:flex; gap:8px; align-items:center; font-size:13px; margin:4px 0; cursor:pointer; }
+  .radio small { color:var(--mute); display:block; }
+  .radio { align-items:flex-start; } .radio input { margin-top:3px; }
+  .fit-head { display:flex; gap:18px; align-items:center; }
+  .ring { --v:0; --c:var(--acc); width:86px; height:86px; border-radius:50%; flex:none; display:grid; place-items:center;
+          background: conic-gradient(var(--c) calc(var(--v) * 1%), #e6e9ef 0); }
+  .ring span { width:68px; height:68px; border-radius:50%; background:#fff; display:grid; place-items:center; font-size:22px; font-weight:700; }
+  .verdict { display:inline-block; margin-top:6px; font-size:12px; font-weight:700; padding:3px 10px; border-radius:20px; text-transform:uppercase; letter-spacing:.6px; }
+  .v-strong { background:var(--greenbg); color:var(--green); } .v-good { background:var(--bluebg); color:var(--blue); }
+  .v-partial { background:#fff1d6; color:#9a6200; } .v-weak { background:var(--redbg); color:var(--red); }
+  .flag { border-left:4px solid; border-radius:8px; padding:10px 12px; margin:8px 0; font-size:13px; }
+  .flag.critical { border-color:var(--red); background:#fff5f6; } .flag.warning { border-color:#e0a100; background:#fffaf0; }
+  .flag .ft { font-weight:700; margin-bottom:4px; } .flag .ft small { font-weight:600; color:var(--mute); text-transform:uppercase; font-size:11px; margin-left:6px; }
+  .flag div { margin:2px 0; } .flag b { color:#444; }
+  .okmsg { background:var(--greenbg); color:var(--green); border-radius:8px; padding:10px 12px; font-size:13px; margin:8px 0; }
+  .strengths ul { margin:6px 0 0; padding-left:18px; font-size:13px; } .strengths li { margin:3px 0; }
   @media (max-width: 1000px) { main { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -76,13 +94,21 @@
   <section>
     <div class="card">
       <h2>1 · Your CV</h2>
+      <div class="saved hidden" id="savedCv"><div>Saved CV: <b id="savedName"></b><br><small id="savedMeta"></small></div><button class="link" id="forgetCv">Forget</button></div>
       <div class="drop" id="cvDrop">Drop your CV here or click to choose<br><small>PDF, DOCX, TXT or MD</small></div>
       <input type="file" id="cvFile" accept=".pdf,.docx,.txt,.md" hidden>
       <button class="link" id="cvPasteBtn" style="margin-top:8px">or paste CV text instead</button>
       <textarea id="cvText" rows="6" class="hidden" placeholder="Paste your CV text..."></textarea>
+      <div id="baseBox" class="hidden"><label class="lbl">Start from</label>
+        <label class="radio"><input type="radio" name="base" value="original" checked> My original CV</label>
+        <label class="radio"><input type="radio" name="base" value="last"> <span>My last tailored CV <small id="lastInfo"></small></span></label></div>
     </div>
     <div class="card">
       <h2>2 · Job description</h2>
+      <label class="lbl" style="margin-top:0">Job link (LinkedIn or any job site)</label>
+      <div class="refine" style="margin-top:0"><input type="text" id="jdUrl" placeholder="https://www.linkedin.com/jobs/view/..."><button class="ghost" id="fetchBtn">Fetch</button></div>
+      <div class="note" id="fetchNote"></div>
+      <label class="lbl">or paste the job description</label>
       <textarea id="jdText" rows="10" placeholder="Paste the full job description here..."></textarea>
       <button class="link" id="jdFileBtn" style="margin-top:8px">or upload it as a file</button>
       <input type="file" id="jdFile" accept=".pdf,.docx,.txt,.md" hidden>
@@ -106,13 +132,22 @@
   </section>
 
   <section>
-    <div class="card" id="emptyCard"><div class="empty"><b>Your tailored CV will appear here</b>Upload your CV, paste the job description, and press “Tailor my CV”.<br>The AI only rephrases what is already true in your CV. Keywords it cannot back up are listed as suggestions, not added.</div></div>
+    <div class="card" id="emptyCard"><div class="empty"><b>Your tailored CV will appear here</b>Upload your CV, paste a job link or the job description, and press “Tailor my CV”. You also get a job-fit score and red-flag warnings.<br>The AI only rephrases what is already true in your CV. Keywords it cannot back up are listed as suggestions, not added.</div></div>
     <div class="card progress" id="progress"><div class="spinner"></div><div id="step">Working...</div><div class="note">This usually takes 1-3 minutes.</div></div>
 
     <div id="results" class="hidden">
+      <div class="card" id="fitCard">
+        <h2>Job fit</h2>
+        <div class="fit-head">
+          <div class="ring" id="fitRing"><span id="fitScore"></span></div>
+          <div><div class="role" id="role"></div><span class="verdict" id="fitVerdict"></span><div class="note" id="fitYears"></div></div>
+        </div>
+        <p id="fitSummary" style="font-size:14px"></p>
+        <div id="flags"></div>
+        <div class="strengths"><b style="font-size:13px">Why you fit</b><ul id="strengths"></ul></div>
+      </div>
       <div class="card">
-        <div class="role" id="role"></div>
-        <div class="scores" style="margin-top:12px">
+        <div class="scores">
           <div class="score"><div class="t">Keyword match before</div><div class="n" id="sBefore"></div><div class="bar"><i id="bBefore"></i></div></div>
           <div class="score"><div class="t">Keyword match after</div><div class="n" id="sAfter"></div><div class="bar"><i id="bAfter"></i></div></div>
           <div class="score"><div class="t">Keywords found</div><div class="n" id="sCount"></div><div class="t" id="sSplit"></div></div>
@@ -163,7 +198,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-let cvFile = null, jdFile = null, current = null;
+let cvFile = null, jdFile = null, current = null, savedCv = null;
 
 function readB64(file) {
   return new Promise((res, rej) => {
@@ -213,12 +248,57 @@ async function poll(jobId) {
   }
 }
 
+async function doFetch() {
+  const url = $('jdUrl').value.trim();
+  if (!url) return false;
+  $('fetchBtn').disabled = true; $('fetchNote').textContent = 'Fetching the job...';
+  try {
+    const j = await post('/api/fetch-job', { url });
+    $('jdText').value = j.text;
+    $('fetchNote').textContent = `Fetched from ${j.source}: ${[j.title, j.company].filter(Boolean).join(' · ')}. Check the text below.`;
+    return true;
+  } catch (e) { $('fetchNote').textContent = ''; showErr(e.message); return false; }
+  finally { $('fetchBtn').disabled = false; }
+}
+$('fetchBtn').onclick = () => { showErr(''); doFetch(); };
+
+async function loadState(renderLast) {
+  try {
+    const st = await (await fetch('/api/state')).json();
+    savedCv = st.cv;
+    $('savedCv').classList.toggle('hidden', !savedCv);
+    if (savedCv) {
+      $('savedName').textContent = savedCv.name;
+      $('savedMeta').textContent = 'saved ' + savedCv.saved + ' · used automatically';
+      if (!cvFile) $('cvDrop').innerHTML = 'Upload a different CV<br><small>PDF, DOCX, TXT or MD</small>';
+    }
+    $('baseBox').classList.toggle('hidden', !st.last);
+    if (st.last) {
+      $('lastInfo').textContent = `(${[st.last.data.job_title, st.last.data.company].filter(Boolean).join(' · ')}, v${st.last.version}, ${st.last.updated})`;
+      if (renderLast) {
+        render(st.last);
+        if (!$('jdText').value) $('jdText').value = st.last.jd_text || '';
+        if (!$('jdUrl').value) $('jdUrl').value = st.last.jd_url || '';
+      }
+    }
+  } catch (e) { /* server not ready */ }
+}
+$('forgetCv').onclick = async () => {
+  await post('/api/clear-cache', { what: 'cv' });
+  savedCv = null; $('savedCv').classList.add('hidden');
+  if (!cvFile) $('cvDrop').innerHTML = 'Drop your CV here or click to choose<br><small>PDF, DOCX, TXT or MD</small>';
+};
+
 $('go').onclick = async () => {
   showErr('');
-  const cvText = $('cvText').value.trim(), jdText = $('jdText').value.trim();
-  if (!cvFile && !cvText) return showErr('Upload your CV or paste its text.');
-  if (!jdText && !jdFile) return showErr('Paste or upload the job description.');
-  const body = { cv_text: cvText, jd_text: jdText,
+  const cvText = $('cvText').value.trim();
+  if (!cvFile && !cvText && !savedCv) return showErr('Upload your CV or paste its text.');
+  const url = $('jdUrl').value.trim();
+  if (url && !$('jdText').value.trim() && !jdFile && !(await doFetch())) return;
+  const jdText = $('jdText').value.trim();
+  if (!jdText && !jdFile) return showErr('Paste a job link, the job text, or upload it.');
+  const base = (document.querySelector('input[name=base]:checked') || {}).value || 'original';
+  const body = { cv_text: cvText, jd_text: jdText, jd_url: url, base,
     options: { pages: $('pages').value, engine: $('engine').value, model: $('model').value, notes: $('notes').value } };
   try {
     if (cvFile) body.cv_file = { name: cvFile.name, b64: await readB64(cvFile) };
@@ -226,7 +306,9 @@ $('go').onclick = async () => {
     busy(true, 'Reading your files...');
     const { job_id } = await post('/api/tailor', body);
     render(await poll(job_id));
-  } catch (e) { showErr(e.message); $('emptyCard').classList.remove('hidden'); }
+    cvFile = null; $('cvText').value = ''; $('cvDrop').classList.remove('has');
+    loadState(false);
+  } catch (e) { showErr(e.message); if (current) $('results').classList.remove('hidden'); else $('emptyCard').classList.remove('hidden'); }
   finally { busy(false); }
 };
 
@@ -239,6 +321,7 @@ $('refineBtn').onclick = async () => {
     const { job_id } = await post('/api/refine', { run_id: current.run_id, instruction, options: { engine: $('engine').value, model: $('model').value } });
     render(await poll(job_id));
     $('refineText').value = '';
+    loadState(false);
   } catch (e) { showErr(e.message); if (current) $('results').classList.remove('hidden'); else $('emptyCard').classList.remove('hidden'); }
   finally { busy(false); }
 };
@@ -250,7 +333,20 @@ function render(res) {
   current = res;
   const d = res.data, kws = d.keywords || [];
   $('results').classList.remove('hidden'); $('emptyCard').classList.add('hidden');
-  $('role').textContent = [d.job_title, d.company].filter(Boolean).join(' · ') + (res.version > 1 ? `  (version ${res.version})` : '');
+  $('role').textContent = [d.job_title, d.company].filter(x => x && !/not (stated|specified|mentioned)/i.test(x)).join(' · ') + (res.version > 1 ? `  (version ${res.version})` : '');
+  const fit = d.fit_score || 0, v = d.fit_verdict || 'partial';
+  $('fitScore').textContent = fit;
+  $('fitRing').style.setProperty('--v', fit);
+  $('fitRing').style.setProperty('--c', {strong:'#1f8f4e', good:'#2c5fb3', partial:'#e0a100', weak:'#b4232c'}[v]);
+  $('fitVerdict').className = 'verdict v-' + v; $('fitVerdict').textContent = v + ' fit';
+  $('fitYears').textContent = d.candidate_years ? 'Your experience: ' + d.candidate_years : '';
+  $('fitSummary').textContent = d.fit_summary || '';
+  const flags = [...(d.red_flags || [])].sort((a, b) => (a.severity === 'critical' ? 0 : 1) - (b.severity === 'critical' ? 0 : 1));
+  $('flags').innerHTML = flags.length ? flags.map(f => `<div class="flag ${f.severity}">
+      <div class="ft">${f.severity === 'critical' ? '⛔ Red alert' : '⚠ Warning'}<small>${esc((f.area || '').replace('_', ' '))}</small></div>
+      <div><b>Job asks:</b> ${esc(f.requirement)}</div><div><b>Your CV shows:</b> ${esc(f.candidate)}</div><div><b>What to do:</b> ${esc(f.advice)}</div></div>`).join('')
+    : '<div class="okmsg">✓ No red flags: you meet the stated requirements.</div>';
+  $('strengths').innerHTML = (d.strengths || []).map(x => `<li>${esc(x)}</li>`).join('');
   $('sBefore').textContent = d.match_before + '%'; $('bBefore').style.width = d.match_before + '%';
   $('sAfter').textContent = d.match_after + '%'; $('bAfter').style.width = d.match_after + '%';
   const c = s => kws.filter(k => k.status === s).length;
@@ -273,6 +369,7 @@ function updateFrame() {
   $('frame').src = ($('hl').checked ? current.preview_url : current.html_url) + '?t=' + Date.now();
 }
 $('hl').onchange = updateFrame;
+loadState(true);
 $('engine').onchange = () => { $('modelBox').style.visibility = $('engine').value === 'claude' ? 'visible' : 'hidden'; };
 </script>
 </body>
