@@ -4,239 +4,420 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CV Tailor</title>
+<link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <style>
   :root { --bg:#f4f5f8; --card:#fff; --ink:#1b1f2a; --mute:#667085; --line:#e3e6ec; --acc:#2b4a7a; --acc2:#3d63a3;
-          --green:#1f8f4e; --greenbg:#dcf5e5; --blue:#2c5fb3; --bluebg:#e1ebff; --red:#b4232c; --redbg:#fde4e6; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: 'Segoe UI', system-ui, sans-serif; background:var(--bg); color:var(--ink); }
-  header { padding:16px 28px; background:var(--card); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; }
+          --green:#1f8f4e; --greenbg:#dcf5e5; --blue:#2c5fb3; --bluebg:#e1ebff; --red:#b4232c; --redbg:#fde4e6; --amber:#9a6200; --amberbg:#fff1d6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Segoe UI', system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:12px 28px; background:var(--card); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:5; }
+  header img { width:34px; height:34px; }
   header h1 { font-size:19px; margin:0; }
-  header span { color:var(--mute); font-size:13px; }
-  main { display:grid; grid-template-columns: 400px 1fr; gap:20px; padding:20px 28px; align-items:start; }
+  header .sub { color:var(--mute); font-size:13px; }
+  nav { margin-left:auto; display:flex; gap:4px; }
+  nav button { background:none; color:var(--mute); padding:8px 14px; border-radius:8px; }
+  nav button.on { background:#eef2fa; color:var(--acc); }
+  main { display:grid; grid-template-columns:400px 1fr; gap:20px; padding:20px 28px; align-items:start; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; }
   .card + .card { margin-top:16px; }
-  h2 { font-size:14px; text-transform:uppercase; letter-spacing:.8px; color:var(--mute); margin:0 0 10px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.8px; color:var(--mute); margin:0 0 10px; }
+  h3 { font-size:14px; margin:16px 0 8px; }
   label.lbl { font-weight:600; font-size:13px; display:block; margin:12px 0 6px; }
-  .drop { border:2px dashed #c4cbd8; border-radius:10px; padding:18px; text-align:center; cursor:pointer; color:var(--mute); font-size:13px; transition:.15s; }
+  .drop { border:2px dashed #c4cbd8; border-radius:10px; padding:16px; text-align:center; cursor:pointer; color:var(--mute); font-size:13px; transition:.15s; }
   .drop.over, .drop:hover { border-color:var(--acc2); background:#f2f6fd; }
   .drop.has { border-style:solid; border-color:var(--green); color:var(--ink); background:#f3fbf6; }
-  textarea, input[type=text], select { width:100%; border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; font-size:13px; }
+  textarea, input[type=text], select { width:100%; border:1px solid var(--line); border-radius:8px; padding:9px 10px; font:inherit; font-size:13px; background:#fff; }
   textarea { resize:vertical; }
-  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  button { font:inherit; border:0; border-radius:8px; padding:11px 16px; cursor:pointer; font-weight:600; }
-  .primary { background:var(--acc); color:#fff; width:100%; margin-top:16px; font-size:15px; }
+  button { font:inherit; border:0; border-radius:8px; padding:10px 16px; cursor:pointer; font-weight:600; }
+  button:disabled { opacity:.55; cursor:wait; }
+  .primary { background:var(--acc); color:#fff; width:100%; margin-top:16px; font-size:15px; padding:12px; }
   .primary:hover { background:var(--acc2); }
-  .primary:disabled { opacity:.55; cursor:wait; }
   .ghost { background:#eef1f6; color:var(--ink); }
+  .ghost:hover { background:#e2e7f0; }
   .link { background:none; color:var(--acc2); padding:0; font-size:12px; font-weight:600; }
   .err { color:var(--red); background:var(--redbg); padding:10px; border-radius:8px; font-size:13px; margin-top:12px; display:none; white-space:pre-wrap; }
-  .empty { color:var(--mute); text-align:center; padding:80px 20px; }
+  .note { font-size:12px; color:var(--mute); margin-top:6px; line-height:1.45; }
+  .box { border-radius:10px; padding:10px 12px; font-size:13px; margin-top:10px; line-height:1.45; }
+  .box.ok { background:#f3fbf6; border:1px solid #b5e6c6; }
+  .box.warn { background:#fffaf0; border:1px solid #f1d9a6; }
+  .saved { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#f3fbf6; border:1px solid #b5e6c6; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:13px; }
+  .saved small { color:var(--mute); }
+  .radio { display:flex; gap:8px; align-items:flex-start; font-size:13px; margin:6px 0; cursor:pointer; }
+  .radio input { margin-top:3px; } .radio small { color:var(--mute); display:block; }
+  .empty { color:var(--mute); text-align:center; padding:70px 20px; line-height:1.6; }
   .empty b { display:block; font-size:18px; color:var(--ink); margin-bottom:6px; }
+  .empty ul { text-align:left; display:inline-block; margin-top:14px; }
   .progress { text-align:center; padding:70px 20px; display:none; }
   .spinner { width:38px; height:38px; border:4px solid #dde3ee; border-top-color:var(--acc); border-radius:50%; margin:0 auto 16px; animation:spin 1s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
-  .scores { display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
-  .score { flex:1; min-width:140px; background:#f7f8fb; border-radius:10px; padding:12px 14px; }
-  .score .n { font-size:28px; font-weight:700; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:-4px 0 16px; flex-wrap:wrap; }
+  .tab { background:none; border-radius:0; padding:10px 12px; color:var(--mute); border-bottom:2px solid transparent; }
+  .tab.on { color:var(--acc); border-bottom-color:var(--acc); }
+  .topbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .topbar .role { font-size:17px; font-weight:700; }
+  .topbar .meta { font-size:12px; color:var(--mute); }
+  .topbar select { width:auto; margin-left:auto; }
+  .fit-head { display:flex; gap:18px; align-items:center; }
+  .ring { --v:0; --c:var(--acc); width:92px; height:92px; border-radius:50%; flex:none; display:grid; place-items:center;
+          background:conic-gradient(var(--c) calc(var(--v) * 1%), #e6e9ef 0); }
+  .ring span { width:72px; height:72px; border-radius:50%; background:#fff; display:grid; place-items:center; font-size:22px; font-weight:700; }
+  .verdict { display:inline-block; font-size:12px; font-weight:700; padding:3px 10px; border-radius:20px; text-transform:uppercase; letter-spacing:.6px; }
+  .v-strong { background:var(--greenbg); color:var(--green); } .v-good { background:var(--bluebg); color:var(--blue); }
+  .v-partial { background:var(--amberbg); color:var(--amber); } .v-weak, .v-unknown { background:var(--redbg); color:var(--red); }
+  .scores { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+  .score { background:#f7f8fb; border-radius:10px; padding:12px 14px; }
+  .score .n { font-size:26px; font-weight:700; } .score .n small { font-size:15px; color:var(--mute); font-weight:600; }
   .score .t { font-size:12px; color:var(--mute); }
-  .bar { height:6px; background:#e6e9ef; border-radius:4px; margin-top:6px; overflow:hidden; }
-  .bar i { display:block; height:100%; background:var(--acc); }
-  .role { font-size:15px; font-weight:600; }
+  .bar { height:6px; background:#e6e9ef; border-radius:4px; margin-top:6px; overflow:hidden; position:relative; }
+  .bar i { position:absolute; left:0; top:0; height:100%; background:var(--acc); border-radius:4px; }
+  .bar i.before { background:#b9c4d8; }
+  details { font-size:13px; margin-top:10px; } summary { cursor:pointer; color:var(--acc2); font-weight:600; }
+  .flag { border-left:4px solid; border-radius:8px; padding:10px 12px; margin:8px 0; font-size:13px; line-height:1.45; }
+  .flag.critical { border-color:var(--red); background:#fff5f6; } .flag.warning { border-color:#e0a100; background:#fffaf0; }
+  .flag .ft { font-weight:700; margin-bottom:4px; } .flag .ft small { font-weight:600; color:var(--mute); text-transform:uppercase; font-size:11px; margin-left:6px; }
+  .flag b { color:#444; }
+  .okmsg { background:var(--greenbg); color:var(--green); border-radius:8px; padding:10px 12px; font-size:13px; margin:8px 0; }
+  ul.clean { margin:6px 0 0; padding-left:18px; font-size:13px; } ul.clean li { margin:4px 0; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  td, th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--mute); font-weight:600; font-size:12px; }
+  .pill { display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:20px; white-space:nowrap; }
+  .p-met, .p-ok, .p-added, .p-offer { background:var(--greenbg); color:var(--green); }
+  .p-partial, .p-warn, .p-interview { background:var(--amberbg); color:var(--amber); }
+  .p-unmet, .p-fail, .p-missing, .p-rejected { background:var(--redbg); color:var(--red); }
+  .p-info, .p-already_present, .p-applied { background:var(--bluebg); color:var(--blue); }
+  .p-not_applied { background:#eef1f6; color:var(--mute); }
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
-  .chip { font-size:12px; padding:4px 9px; border-radius:20px; border:1px solid transparent; cursor:default; }
+  .chip { font-size:12px; padding:4px 9px; border-radius:20px; border:1px solid transparent; }
   .chip.added { background:var(--greenbg); color:var(--green); border-color:#b5e6c6; }
   .chip.already_present { background:var(--bluebg); color:var(--blue); border-color:#c3d5f7; }
   .chip.missing { background:var(--redbg); color:var(--red); border-color:#f6c3c8; }
   .chip.high { font-weight:700; }
   .legend { font-size:12px; color:var(--mute); margin:8px 0 0; display:flex; gap:14px; flex-wrap:wrap; }
   .legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:-1px; }
-  .tabs { display:flex; gap:6px; border-bottom:1px solid var(--line); margin-bottom:14px; }
-  .tab { background:none; border-radius:0; padding:9px 12px; color:var(--mute); border-bottom:2px solid transparent; }
-  .tab.on { color:var(--acc); border-bottom-color:var(--acc); }
-  iframe { width:100%; height:1050px; border:1px solid var(--line); border-radius:8px; background:#fff; }
   .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
   .toolbar a { text-decoration:none; }
-  .dl { background:var(--acc); color:#fff; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; }
+  .dl { background:var(--acc); color:#fff; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; text-decoration:none; }
   .dl.alt { background:#eef1f6; color:var(--ink); }
-  .toggle { margin-left:auto; font-size:13px; color:var(--mute); display:flex; align-items:center; gap:6px; }
-  table { width:100%; border-collapse:collapse; font-size:13px; }
-  td, th { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { color:var(--mute); font-weight:600; font-size:12px; }
-  .sug li { margin:6px 0; font-size:13px; }
-  .note { font-size:12px; color:var(--mute); margin-top:6px; }
-  .refine { display:flex; gap:8px; margin-top:10px; }
-  .refine textarea { flex:1; }
+  .seg { display:inline-flex; background:#eef1f6; border-radius:8px; padding:3px; margin-left:auto; }
+  .seg button { background:none; padding:6px 12px; font-size:12px; color:var(--mute); }
+  .seg button.on { background:#fff; color:var(--acc); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .frames { display:grid; gap:10px; }
+  .frames.two { grid-template-columns:1fr 1fr; }
+  .frames iframe { width:100%; height:1000px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  .frames .cap { font-size:12px; color:var(--mute); margin-bottom:4px; font-weight:600; }
+  .refine { display:flex; gap:8px; margin-top:8px; } .refine textarea, .refine input { flex:1; }
+  .quick { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .quick button { background:#f2f6fd; color:var(--acc2); font-size:12px; padding:5px 10px; border-radius:20px; font-weight:600; }
+  .diff { border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:8px 0; font-size:13px; line-height:1.5; }
+  .diff .old { color:#8a2b31; background:#fff3f4; text-decoration:line-through; text-decoration-color:#e3a1a7; padding:4px 6px; border-radius:6px; margin-bottom:6px; }
+  .diff .new { color:#1b4d2e; background:#f1fbf4; padding:4px 6px; border-radius:6px; }
+  .diff .tag { font-size:11px; font-weight:700; color:var(--mute); text-transform:uppercase; margin-bottom:4px; }
+  mark.kw { background:#c8f2d0; border-radius:2px; padding:0 1px; }
+  .kitblock { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin:10px 0; }
+  .kitblock .kh { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-weight:700; font-size:14px; }
+  .kitblock .kh .sp { margin-left:auto; }
+  .kitblock pre { white-space:pre-wrap; font:inherit; font-size:13px; line-height:1.55; margin:0; }
+  .copy { background:#eef1f6; font-size:12px; padding:5px 10px; }
+  .counts { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  .counts div { background:#f7f8fb; border-radius:10px; padding:10px 14px; min-width:110px; }
+  .counts b { font-size:22px; display:block; } .counts span { font-size:12px; color:var(--mute); }
   .hidden { display:none !important; }
-  .saved { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#f3fbf6; border:1px solid #b5e6c6; border-radius:10px; padding:10px 12px; margin-bottom:10px; font-size:13px; }
-  .saved small { color:var(--mute); }
-  .radio { display:flex; gap:8px; align-items:center; font-size:13px; margin:4px 0; cursor:pointer; }
-  .radio small { color:var(--mute); display:block; }
-  .radio { align-items:flex-start; } .radio input { margin-top:3px; }
-  .fit-head { display:flex; gap:18px; align-items:center; }
-  .ring { --v:0; --c:var(--acc); width:86px; height:86px; border-radius:50%; flex:none; display:grid; place-items:center;
-          background: conic-gradient(var(--c) calc(var(--v) * 1%), #e6e9ef 0); }
-  .ring span { width:68px; height:68px; border-radius:50%; background:#fff; display:grid; place-items:center; font-size:22px; font-weight:700; }
-  .verdict { display:inline-block; margin-top:6px; font-size:12px; font-weight:700; padding:3px 10px; border-radius:20px; text-transform:uppercase; letter-spacing:.6px; }
-  .v-strong { background:var(--greenbg); color:var(--green); } .v-good { background:var(--bluebg); color:var(--blue); }
-  .v-partial { background:#fff1d6; color:#9a6200; } .v-weak { background:var(--redbg); color:var(--red); }
-  .flag { border-left:4px solid; border-radius:8px; padding:10px 12px; margin:8px 0; font-size:13px; }
-  .flag.critical { border-color:var(--red); background:#fff5f6; } .flag.warning { border-color:#e0a100; background:#fffaf0; }
-  .flag .ft { font-weight:700; margin-bottom:4px; } .flag .ft small { font-weight:600; color:var(--mute); text-transform:uppercase; font-size:11px; margin-left:6px; }
-  .flag div { margin:2px 0; } .flag b { color:#444; }
-  .okmsg { background:var(--greenbg); color:var(--green); border-radius:8px; padding:10px 12px; font-size:13px; margin:8px 0; }
-  .strengths ul { margin:6px 0 0; padding-left:18px; font-size:13px; } .strengths li { margin:3px 0; }
-  @media (max-width: 1000px) { main { grid-template-columns:1fr; } }
+  @media (max-width:1100px) { main { grid-template-columns:1fr; } .frames.two { grid-template-columns:1fr; } .scores { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
-<header><h1>CV Tailor</h1><span>Matches your CV to a job description with Claude Code or Nemotron 3 Ultra.</span></header>
-<main>
+<header>
+  <img src="/static/logo.svg" alt="">
+  <h1>CV Tailor</h1><span class="sub">Tailor your CV to any job. Keeps your formatting, stays honest.</span>
+  <nav><button class="on" data-view="tailor">Tailor</button><button data-view="apps">My applications <span id="appCount"></span></button></nav>
+</header>
+
+<main id="viewTailor">
   <section>
     <div class="card">
       <h2>1 · Your CV</h2>
       <div class="saved hidden" id="savedCv"><div>Saved CV: <b id="savedName"></b><br><small id="savedMeta"></small></div><button class="link" id="forgetCv">Forget</button></div>
-      <div class="drop" id="cvDrop">Drop your CV here or click to choose<br><small>PDF, DOCX, TXT or MD</small></div>
-      <input type="file" id="cvFile" accept=".pdf,.docx,.txt,.md" hidden>
+      <div class="drop" id="cvDrop">Drop your CV here or click to choose<br><small>Word (.docx) keeps your exact formatting · PDF, TXT also work</small></div>
+      <input type="file" id="cvFile" accept=".docx,.pdf,.txt,.md" hidden>
+      <div id="fmtOk" class="box ok hidden">✓ Word file: your formatting will be kept exactly. Only the words change.</div>
+      <div id="pdfAsk" class="box warn hidden">
+        <b>Want your exact formatting kept?</b> Upload the <b>Word (.docx)</b> version of this CV. A PDF can't be edited without changing its look.
+        <div style="margin-top:8px"><button class="ghost" id="askWordBtn">Upload Word file</button></div>
+        <div style="margin-top:10px">No Word file?</div>
+        <label class="radio"><input type="radio" name="pdfmode" value="convert" checked><span>Convert my PDF to Word <small>Keeps your layout as closely as possible. Check the result.</small></span></label>
+        <label class="radio"><input type="radio" name="pdfmode" value="template"><span>Use a clean ATS template <small>A new, simple, ATS-proof design.</small></span></label>
+      </div>
       <button class="link" id="cvPasteBtn" style="margin-top:8px">or paste CV text instead</button>
-      <textarea id="cvText" rows="6" class="hidden" placeholder="Paste your CV text..."></textarea>
+      <textarea id="cvText" rows="6" class="hidden" placeholder="Paste your CV text (uses the clean ATS template)..."></textarea>
       <div id="baseBox" class="hidden"><label class="lbl">Start from</label>
-        <label class="radio"><input type="radio" name="base" value="original" checked> My original CV</label>
-        <label class="radio"><input type="radio" name="base" value="last"> <span>My last tailored CV <small id="lastInfo"></small></span></label></div>
+        <label class="radio"><input type="radio" name="base" value="original" checked><span>My original CV</span></label>
+        <label class="radio"><input type="radio" name="base" value="last"><span>My last tailored CV <small id="lastInfo"></small></span></label></div>
     </div>
     <div class="card">
-      <h2>2 · Job description</h2>
+      <h2>2 · The job</h2>
       <label class="lbl" style="margin-top:0">Job link (LinkedIn or any job site)</label>
       <div class="refine" style="margin-top:0"><input type="text" id="jdUrl" placeholder="https://www.linkedin.com/jobs/view/..."><button class="ghost" id="fetchBtn">Fetch</button></div>
       <div class="note" id="fetchNote"></div>
       <label class="lbl">or paste the job description</label>
-      <textarea id="jdText" rows="10" placeholder="Paste the full job description here..."></textarea>
+      <textarea id="jdText" rows="9" placeholder="Paste the full job description here..."></textarea>
       <button class="link" id="jdFileBtn" style="margin-top:8px">or upload it as a file</button>
       <input type="file" id="jdFile" accept=".pdf,.docx,.txt,.md" hidden>
       <div class="note" id="jdFileName"></div>
     </div>
     <div class="card">
       <h2>3 · Options</h2>
-      <label class="lbl">AI engine</label>
-      <select id="engine"><option value="claude">Claude Code (your Claude login)</option><option value="nemotron">NVIDIA Nemotron 3 Ultra (API key)</option></select>
-      <div class="row2">
-        <div><label class="lbl">Length</label>
-          <select id="pages"><option value="1">1 page</option><option value="2" selected>2 pages</option><option value="the same as the original">Same as original</option></select></div>
-        <div id="modelBox"><label class="lbl">Claude model</label>
-          <select id="model"><option value="">Claude Code default</option><option value="opus">Opus</option><option value="sonnet">Sonnet</option><option value="haiku">Haiku (fast)</option></select></div>
-      </div>
+      <label class="lbl" style="margin-top:0">AI model</label>
+      <select id="model">
+        <option value="">Claude (Claude Code default)</option>
+        <option value="opus">Claude Opus (best writing)</option>
+        <option value="sonnet">Claude Sonnet (balanced)</option>
+        <option value="haiku">Claude Haiku (fastest)</option>
+        <option value="nemotron">NVIDIA Nemotron 3 Ultra</option>
+      </select>
+      <div id="lengthBox"><label class="lbl">Length (template only)</label>
+        <select id="pages"><option value="1 page">1 page</option><option value="2 pages" selected>2 pages</option><option value="the same as the original">Same as original</option></select></div>
       <label class="lbl">Extra instructions (optional)</label>
-      <textarea id="notes" rows="2" placeholder="e.g. Emphasise leadership. Put Projects before Experience."></textarea>
+      <textarea id="notes" rows="2" placeholder="e.g. Emphasise leadership. I'm open to relocating."></textarea>
       <button class="primary" id="go">Tailor my CV</button>
       <div class="err" id="err"></div>
     </div>
   </section>
 
   <section>
-    <div class="card" id="emptyCard"><div class="empty"><b>Your tailored CV will appear here</b>Upload your CV, paste a job link or the job description, and press “Tailor my CV”. You also get a job-fit score and red-flag warnings.<br>The AI only rephrases what is already true in your CV. Keywords it cannot back up are listed as suggestions, not added.</div></div>
-    <div class="card progress" id="progress"><div class="spinner"></div><div id="step">Working...</div><div class="note">This usually takes 1-3 minutes.</div></div>
+    <div class="card" id="emptyCard"><div class="empty"><b>Your tailored CV will appear here</b>
+      Upload your CV, paste a job link, and press “Tailor my CV”. You get:
+      <ul><li>A rewritten CV in <b>your own format</b> (Word + PDF)</li><li>Real before/after match scores and a job-fit check</li>
+      <li>Red alerts for requirements you don't meet</li><li>An ATS check, a cover letter, recruiter messages and interview prep</li></ul></div></div>
+    <div class="card progress" id="progress"><div class="spinner"></div><div id="step">Working...</div><div class="note" id="elapsed"></div></div>
 
     <div id="results" class="hidden">
-      <div class="card" id="fitCard">
-        <h2>Job fit</h2>
-        <div class="fit-head">
-          <div class="ring" id="fitRing"><span id="fitScore"></span></div>
-          <div><div class="role" id="role"></div><span class="verdict" id="fitVerdict"></span><div class="note" id="fitYears"></div></div>
-        </div>
-        <p id="fitSummary" style="font-size:14px"></p>
-        <div id="flags"></div>
-        <div class="strengths"><b style="font-size:13px">Why you fit</b><ul id="strengths"></ul></div>
-      </div>
       <div class="card">
-        <div class="scores">
-          <div class="score"><div class="t">Keyword match before</div><div class="n" id="sBefore"></div><div class="bar"><i id="bBefore"></i></div></div>
-          <div class="score"><div class="t">Keyword match after</div><div class="n" id="sAfter"></div><div class="bar"><i id="bAfter"></i></div></div>
-          <div class="score"><div class="t">Keywords found</div><div class="n" id="sCount"></div><div class="t" id="sSplit"></div></div>
+        <div class="topbar">
+          <div><div class="role" id="role"></div><div class="meta" id="runMeta"></div></div>
+          <select id="status" title="Application status">
+            <option value="not_applied">Not applied yet</option><option value="applied">Applied</option>
+            <option value="interview">Interview</option><option value="offer">Offer</option><option value="rejected">Rejected</option>
+          </select>
         </div>
-      </div>
-
-      <div class="card">
         <div class="tabs">
-          <button class="tab on" data-tab="cv">Tailored CV</button>
-          <button class="tab" data-tab="kw">Keywords</button>
+          <button class="tab on" data-tab="ov">Overview</button>
+          <button class="tab" data-tab="cv">Tailored CV</button>
           <button class="tab" data-tab="ch">What changed</button>
-          <button class="tab" data-tab="sg">Suggestions</button>
+          <button class="tab" data-tab="kw">Keywords</button>
+          <button class="tab" data-tab="kit">Application kit</button>
         </div>
 
-        <div data-pane="cv">
+        <!-- OVERVIEW -->
+        <div data-pane="ov">
+          <div class="scores">
+            <div class="score"><div class="t">CV match · before → after</div><div class="n"><small id="sBefore"></small> → <span id="sAfter"></span></div>
+              <div class="bar"><i class="before" id="bBefore"></i></div><div class="bar"><i id="bAfter"></i></div></div>
+            <div class="score"><div class="t">Job fit (your background)</div><div class="n" id="sFit"></div><div class="t" id="sReq"></div></div>
+            <div class="score"><div class="t">ATS check</div><div class="n" id="sAts"></div><div class="t" id="sAtsT"></div></div>
+          </div>
+          <details><summary>How are these numbers calculated?</summary>
+            <p class="note"><b>CV match</b> is calculated by code, not guessed by the AI: the share of the job's keywords (important ones count 3×, preferred 2×, nice-to-have 1×) that actually appear in your CV text, before and after tailoring. That is what an ATS keyword filter sees.<br>
+            <b>Job fit</b> is the share of the job's requirements your background meets (required count double; partly met counts half). Rewording can't change it. Only real experience can, so it stays the same before and after.<br>
+            <b>ATS check</b> runs rule-based checks on the final file (contact details, standard headings, text boxes, tables, length, date formats and more).</p></details>
+
+          <h3>Job fit</h3>
+          <div class="fit-head">
+            <div class="ring" id="fitRing"><span id="fitScore"></span></div>
+            <div><span class="verdict" id="fitVerdict"></span><div class="note" id="fitYears"></div></div>
+          </div>
+          <p id="fitSummary" style="font-size:14px; line-height:1.5"></p>
+          <h3>Red alerts &amp; warnings</h3>
+          <div id="flags"></div>
+          <h3>Why you fit</h3>
+          <ul class="clean" id="strengths"></ul>
+          <h3>Requirements checklist</h3>
+          <table><thead><tr><th>Requirement</th><th>Type</th><th>Status</th><th>Evidence</th></tr></thead><tbody id="reqTable"></tbody></table>
+          <h3>ATS check</h3>
+          <table><tbody id="atsTable"></tbody></table>
+        </div>
+
+        <!-- CV -->
+        <div data-pane="cv" class="hidden">
+          <div id="convNote" class="box warn hidden" style="margin:0 0 10px">This was converted from your PDF, so small layout differences are possible. For a perfect result, upload the Word version of your CV.</div>
           <div class="toolbar">
             <a class="dl" id="dlPdf" href="#">Download PDF</a>
-            <a class="dl alt" id="dlDocx" href="#">Download DOCX</a>
-            <a class="dl alt" id="openHtml" href="#" target="_blank">Open print view</a>
-            <label class="toggle"><input type="checkbox" id="hl" checked> Highlight keywords</label>
+            <a class="dl alt" id="dlDocx" href="#">Download Word</a>
+            <a class="dl alt" id="dlTxt" href="#">Plain text (for forms)</a>
+            <label id="hlBox" class="note hidden" style="margin:0"><input type="checkbox" id="hl" checked> Highlight keywords</label>
+            <div class="seg" id="viewSeg"><button data-v="tailored" class="on">Tailored</button><button data-v="original">Original</button><button data-v="both">Side by side</button></div>
           </div>
-          <iframe id="frame"></iframe>
-          <label class="lbl">Want changes? Tell the AI (uses the engine selected on the left):</label>
+          <div class="frames" id="frames"></div>
+          <label class="lbl">Want changes? Tell the AI:</label>
+          <div class="quick" id="quick">
+            <button>Make it fit on one page</button><button>Make the summary shorter and punchier</button>
+            <button>Put more focus on leadership</button><button>Make bullets more results-focused</button><button>Use simpler, plainer English</button>
+          </div>
           <div class="refine">
-            <textarea id="refineText" rows="2" placeholder="e.g. Make the summary shorter. Mention Kubernetes in the MyndEdge role (I did use it)."></textarea>
+            <textarea id="refineText" rows="2" placeholder="e.g. I did use Kubernetes at MyndEdge - add it there."></textarea>
             <button class="ghost" id="refineBtn">Apply</button>
           </div>
+          <div class="note">Uses the AI model chosen on the left. Each change makes a new version.</div>
         </div>
 
+        <!-- CHANGES -->
+        <div data-pane="ch" class="hidden">
+          <h3 style="margin-top:0">Summary of changes</h3>
+          <table><thead><tr><th style="width:18%">Section</th><th>Change</th><th style="width:32%">Why</th></tr></thead><tbody id="chTable"></tbody></table>
+          <div id="diffWrap"><h3>Line by line</h3><div class="note">Red = before, green = after. New keywords are highlighted.</div><div id="diffList"></div></div>
+        </div>
+
+        <!-- KEYWORDS -->
         <div data-pane="kw" class="hidden">
           <div class="chips" id="chips"></div>
-          <div class="legend"><span><i style="background:#9fe0b6"></i>Added to CV</span><span><i style="background:#b3cbf5"></i>Already in CV</span><span><i style="background:#f3a9b0"></i>Missing (no evidence in CV)</span><span><b>Bold</b> = high importance</span></div>
+          <div class="legend"><span><i style="background:#9fe0b6"></i>Added by tailoring</span><span><i style="background:#b3cbf5"></i>Already in your CV</span><span><i style="background:#f3a9b0"></i>Missing (no evidence in your CV)</span><span><b>Bold</b> = high importance</span></div>
           <table style="margin-top:16px"><thead><tr><th>Keyword</th><th>Type</th><th>Importance</th><th>Status</th><th>Note</th></tr></thead><tbody id="kwTable"></tbody></table>
+          <h3>Suggestions (add only if true for you)</h3>
+          <ul class="clean" id="sugList"></ul>
         </div>
 
-        <div data-pane="ch" class="hidden">
-          <table><thead><tr><th style="width:18%">Section</th><th>Change</th><th style="width:32%">Why</th></tr></thead><tbody id="chTable"></tbody></table>
-        </div>
-
-        <div data-pane="sg" class="hidden">
-          <p class="note">These JD keywords could not be added because your CV shows no evidence of them. Add one only if it is true for you, then use “Want changes?” to have Claude work it in.</p>
-          <ul class="sug" id="sugList"></ul>
+        <!-- KIT -->
+        <div data-pane="kit" class="hidden">
+          <div id="kitEmpty" class="empty" style="padding:40px 20px"><b>Get everything you need to apply</b>
+            A tailored cover letter, an email subject line, a LinkedIn note and InMail for the recruiter, an answer to “Why this role?”,
+            likely interview questions with talking points, and honest answers to your red flags.<br><br>
+            <button class="ghost" id="kitBtn">Create my application kit</button></div>
+          <div id="kitBody" class="hidden"></div>
         </div>
       </div>
     </div>
   </section>
 </main>
 
+<main id="viewApps" class="hidden" style="grid-template-columns:1fr">
+  <div class="card">
+    <h2>My applications</h2>
+    <div class="counts" id="counts"></div>
+    <table><thead><tr><th>Date</th><th>Job</th><th>Company</th><th>Fit</th><th>CV match</th><th>Status</th><th></th></tr></thead><tbody id="appsTable"></tbody></table>
+    <div class="note" id="appsEmpty"></div>
+  </div>
+</main>
+
 <script>
 const $ = id => document.getElementById(id);
-let cvFile = null, jdFile = null, current = null, savedCv = null;
+let cvFile = null, jdFile = null, current = null, savedCv = null, view = 'tailored';
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const STATUS = { not_applied:'Not applied', applied:'Applied', interview:'Interview', offer:'Offer', rejected:'Rejected' };
 
 function readB64(file) {
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(r.result.split(',')[1]);
-    r.onerror = rej;
-    r.readAsDataURL(file);
-  });
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
 }
-function setCv(file) { cvFile = file; $('cvDrop').classList.add('has'); $('cvDrop').innerHTML = '✓ ' + file.name + '<br><small>click to change</small>'; }
-
-const drop = $('cvDrop');
-drop.onclick = () => $('cvFile').click();
-$('cvFile').onchange = e => e.target.files[0] && setCv(e.target.files[0]);
-['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => e.dataTransfer.files[0] && setCv(e.dataTransfer.files[0]));
-$('cvPasteBtn').onclick = () => $('cvText').classList.toggle('hidden');
-$('jdFileBtn').onclick = () => $('jdFile').click();
-$('jdFile').onchange = e => { jdFile = e.target.files[0] || null; $('jdFileName').textContent = jdFile ? 'Attached: ' + jdFile.name : ''; };
-
-document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
-  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
-  document.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t.dataset.tab));
-});
-
-function showErr(msg) { $('err').textContent = msg; $('err').style.display = msg ? 'block' : 'none'; }
-function busy(on, step) {
-  $('go').disabled = on; $('refineBtn').disabled = on;
-  $('progress').style.display = on ? 'block' : 'none';
-  if (on) { $('emptyCard').classList.add('hidden'); $('results').classList.add('hidden'); $('step').textContent = step || 'Working...'; }
-}
-
 async function post(url, body) {
   const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok || j.error) throw new Error(j.error || 'Request failed');
   return j;
+}
+function showErr(msg) { $('err').textContent = msg; $('err').style.display = msg ? 'block' : 'none'; }
+
+// ---------- navigation
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  $('viewTailor').classList.toggle('hidden', b.dataset.view !== 'tailor');
+  $('viewApps').classList.toggle('hidden', b.dataset.view !== 'apps');
+  if (b.dataset.view === 'apps') loadApps();
+});
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t.dataset.tab));
+});
+
+// ---------- CV input
+function cvKind() {
+  if (cvFile) return cvFile.name.toLowerCase().split('.').pop();
+  if ($('cvText').value.trim()) return 'txt';
+  return savedCv ? (savedCv.ext || '').replace('.', '') : '';
+}
+function updateFormatUi() {
+  const k = cvKind();
+  $('fmtOk').classList.toggle('hidden', k !== 'docx');
+  $('pdfAsk').classList.toggle('hidden', k !== 'pdf');
+  const tmpl = k !== 'docx' && !(k === 'pdf' && document.querySelector('input[name=pdfmode]:checked').value === 'convert');
+  $('lengthBox').classList.toggle('hidden', !tmpl);
+}
+function setCv(file) {
+  cvFile = file; $('cvDrop').classList.add('has');
+  $('cvDrop').innerHTML = '✓ ' + esc(file.name) + '<br><small>click to change</small>';
+  updateFormatUi();
+}
+const drop = $('cvDrop');
+drop.onclick = () => $('cvFile').click();
+$('askWordBtn').onclick = () => $('cvFile').click();
+$('cvFile').onchange = e => e.target.files[0] && setCv(e.target.files[0]);
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => e.dataTransfer.files[0] && setCv(e.dataTransfer.files[0]));
+$('cvPasteBtn').onclick = () => $('cvText').classList.toggle('hidden');
+$('cvText').oninput = updateFormatUi;
+document.querySelectorAll('input[name=pdfmode]').forEach(r => r.onchange = updateFormatUi);
+$('jdFileBtn').onclick = () => $('jdFile').click();
+$('jdFile').onchange = e => { jdFile = e.target.files[0] || null; $('jdFileName').textContent = jdFile ? 'Attached: ' + jdFile.name : ''; };
+
+// ---------- job link
+async function doFetch() {
+  const url = $('jdUrl').value.trim();
+  if (!url) return false;
+  $('fetchBtn').disabled = true; $('fetchNote').textContent = 'Fetching the job...';
+  try {
+    const j = await post('/api/fetch-job', { url });
+    $('jdText').value = j.text;
+    $('fetchNote').textContent = `✓ Fetched from ${j.source}: ${[j.title, j.company].filter(Boolean).join(' · ')}. Check the text below.`;
+    return true;
+  } catch (e) { $('fetchNote').textContent = ''; showErr(e.message); return false; }
+  finally { $('fetchBtn').disabled = false; }
+}
+$('fetchBtn').onclick = () => { showErr(''); doFetch(); };
+$('jdUrl').addEventListener('paste', () => setTimeout(() => { showErr(''); $('jdText').value = ''; doFetch(); }, 50));
+
+// ---------- state
+async function loadState(renderLast) {
+  try {
+    const st = await (await fetch('/api/state')).json();
+    savedCv = st.cv;
+    $('savedCv').classList.toggle('hidden', !savedCv);
+    if (savedCv) {
+      $('savedName').textContent = savedCv.name;
+      $('savedMeta').textContent = 'saved ' + savedCv.saved + ' · used automatically';
+      if (!cvFile) $('cvDrop').innerHTML = 'Upload a different CV<br><small>Word (.docx) keeps your exact formatting</small>';
+    }
+    const nem = document.querySelector('#model option[value=nemotron]');
+    if (!st.engines.nemotron && !nem.disabled) { nem.disabled = true; nem.textContent += ' (add NVIDIA_API_KEY to .env)'; }
+    $('baseBox').classList.toggle('hidden', !st.last);
+    if (st.last) {
+      $('lastInfo').textContent = `(${[st.last.data.job_title, st.last.data.company].filter(Boolean).join(' · ')}, v${st.last.version}, ${st.last.updated})`;
+      if (renderLast) {
+        render(st.last);
+        $('jdText').value = st.last.jd_text || '';
+        $('jdUrl').value = st.last.jd_url || '';
+      }
+    }
+    updateFormatUi();
+    refreshCount();
+  } catch (e) { console.log(e); }
+}
+$('forgetCv').onclick = async () => {
+  await post('/api/clear-cache', {});
+  savedCv = null; $('savedCv').classList.add('hidden');
+  if (!cvFile) $('cvDrop').innerHTML = 'Drop your CV here or click to choose<br><small>Word (.docx) keeps your exact formatting · PDF, TXT also work</small>';
+  updateFormatUi();
+};
+
+// ---------- jobs
+let timer = null;
+function busy(on, step) {
+  $('go').disabled = on; $('refineBtn').disabled = on; $('kitBtn').disabled = on;
+  $('progress').style.display = on ? 'block' : 'none';
+  clearInterval(timer);
+  if (on) {
+    $('emptyCard').classList.add('hidden'); $('results').classList.add('hidden'); $('step').textContent = step || 'Working...';
+    const t0 = Date.now(); $('elapsed').textContent = '';
+    timer = setInterval(() => { $('elapsed').textContent = Math.round((Date.now() - t0) / 1000) + ' s'; }, 1000);
+  }
 }
 async function poll(jobId) {
   while (true) {
@@ -247,97 +428,102 @@ async function poll(jobId) {
     if (j.status === 'error') throw new Error(j.error);
   }
 }
-
-async function doFetch() {
-  const url = $('jdUrl').value.trim();
-  if (!url) return false;
-  $('fetchBtn').disabled = true; $('fetchNote').textContent = 'Fetching the job...';
-  try {
-    const j = await post('/api/fetch-job', { url });
-    $('jdText').value = j.text;
-    $('fetchNote').textContent = `Fetched from ${j.source}: ${[j.title, j.company].filter(Boolean).join(' · ')}. Check the text below.`;
-    return true;
-  } catch (e) { $('fetchNote').textContent = ''; showErr(e.message); return false; }
-  finally { $('fetchBtn').disabled = false; }
+function restoreAfterError(e) {
+  showErr(e.message);
+  if (current) $('results').classList.remove('hidden'); else $('emptyCard').classList.remove('hidden');
 }
-$('fetchBtn').onclick = () => { showErr(''); doFetch(); };
-
-async function loadState(renderLast) {
-  try {
-    const st = await (await fetch('/api/state')).json();
-    savedCv = st.cv;
-    $('savedCv').classList.toggle('hidden', !savedCv);
-    if (savedCv) {
-      $('savedName').textContent = savedCv.name;
-      $('savedMeta').textContent = 'saved ' + savedCv.saved + ' · used automatically';
-      if (!cvFile) $('cvDrop').innerHTML = 'Upload a different CV<br><small>PDF, DOCX, TXT or MD</small>';
-    }
-    $('baseBox').classList.toggle('hidden', !st.last);
-    if (st.last) {
-      $('lastInfo').textContent = `(${[st.last.data.job_title, st.last.data.company].filter(Boolean).join(' · ')}, v${st.last.version}, ${st.last.updated})`;
-      if (renderLast) {
-        render(st.last);
-        if (!$('jdText').value) $('jdText').value = st.last.jd_text || '';
-        if (!$('jdUrl').value) $('jdUrl').value = st.last.jd_url || '';
-      }
-    }
-  } catch (e) { /* server not ready */ }
-}
-$('forgetCv').onclick = async () => {
-  await post('/api/clear-cache', { what: 'cv' });
-  savedCv = null; $('savedCv').classList.add('hidden');
-  if (!cvFile) $('cvDrop').innerHTML = 'Drop your CV here or click to choose<br><small>PDF, DOCX, TXT or MD</small>';
-};
 
 $('go').onclick = async () => {
   showErr('');
   const cvText = $('cvText').value.trim();
-  if (!cvFile && !cvText && !savedCv) return showErr('Upload your CV or paste its text.');
+  if (!cvFile && !cvText && !savedCv) return showErr('Upload your CV first.');
   const url = $('jdUrl').value.trim();
   if (url && !$('jdText').value.trim() && !jdFile && !(await doFetch())) return;
   const jdText = $('jdText').value.trim();
-  if (!jdText && !jdFile) return showErr('Paste a job link, the job text, or upload it.');
-  const base = (document.querySelector('input[name=base]:checked') || {}).value || 'original';
-  const body = { cv_text: cvText, jd_text: jdText, jd_url: url, base,
-    options: { pages: $('pages').value, engine: $('engine').value, model: $('model').value, notes: $('notes').value } };
+  if (!jdText && !jdFile) return showErr('Paste a job link, the job description, or upload it.');
+  const body = { cv_text: cvText, jd_text: jdText, jd_url: url,
+    base: document.querySelector('input[name=base]:checked').value,
+    pdf_mode: document.querySelector('input[name=pdfmode]:checked').value,
+    options: { model: $('model').value, pages: $('pages').value, notes: $('notes').value } };
   try {
     if (cvFile) body.cv_file = { name: cvFile.name, b64: await readB64(cvFile) };
     if (jdFile) body.jd_file = { name: jdFile.name, b64: await readB64(jdFile) };
     busy(true, 'Reading your files...');
     const { job_id } = await post('/api/tailor', body);
-    render(await poll(job_id));
+    render(await poll(job_id), 'ov');
     cvFile = null; $('cvText').value = ''; $('cvDrop').classList.remove('has');
     loadState(false);
-  } catch (e) { showErr(e.message); if (current) $('results').classList.remove('hidden'); else $('emptyCard').classList.remove('hidden'); }
+  } catch (e) { restoreAfterError(e); }
   finally { busy(false); }
 };
 
-$('refineBtn').onclick = async () => {
-  const instruction = $('refineText').value.trim();
+async function refine(instruction) {
   if (!instruction || !current) return;
   showErr('');
   try {
     busy(true, 'Sending your changes...');
-    const { job_id } = await post('/api/refine', { run_id: current.run_id, instruction, options: { engine: $('engine').value, model: $('model').value } });
-    render(await poll(job_id));
+    const { job_id } = await post('/api/refine', { run_id: current.run_id, instruction, options: { model: $('model').value } });
+    render(await poll(job_id), 'cv');
     $('refineText').value = '';
     loadState(false);
-  } catch (e) { showErr(e.message); if (current) $('results').classList.remove('hidden'); else $('emptyCard').classList.remove('hidden'); }
+  } catch (e) { restoreAfterError(e); }
+  finally { busy(false); }
+}
+$('refineBtn').onclick = () => refine($('refineText').value.trim());
+document.querySelectorAll('#quick button').forEach(b => b.onclick = () => refine(b.textContent));
+
+$('kitBtn').onclick = async () => {
+  if (!current) return;
+  showErr('');
+  try {
+    busy(true, 'Writing your application kit...');
+    const { job_id } = await post('/api/kit', { run_id: current.run_id, options: { model: $('model').value } });
+    render(await poll(job_id), 'kit');
+  } catch (e) { restoreAfterError(e); }
   finally { busy(false); }
 };
 
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const label = { already_present:'Already in CV', added:'Added', missing:'Missing' };
+$('status').onchange = async () => {
+  if (!current) return;
+  await post('/api/run-status', { run_id: current.run_id, status: $('status').value });
+  current.status = $('status').value; refreshCount();
+};
 
-function render(res) {
+// ---------- rendering
+function kwRegex(kws) {
+  const terms = [];
+  kws.filter(k => k.status === 'added').forEach(k => [k.term, ...(k.variants || [])].forEach(t => {
+    t = (t || '').replace(/\s*\(.*?\)\s*/g, ' ').trim(); if (t.length > 1) terms.push(t);
+  }));
+  if (!terms.length) return null;
+  terms.sort((a, b) => b.length - a.length);
+  return new RegExp('(?<![A-Za-z0-9])(' + terms.map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![A-Za-z0-9])', 'gi');
+}
+function pill(cls, text) { return `<span class="pill p-${cls}">${esc(text)}</span>`; }
+
+function render(res, tab) {
+  if (!res) return;
   current = res;
-  const d = res.data, kws = d.keywords || [];
+  const d = res.data, sc = d.scores || {}, kws = d.keywords || [];
   $('results').classList.remove('hidden'); $('emptyCard').classList.add('hidden');
-  $('role').textContent = [d.job_title, d.company].filter(x => x && !/not (stated|specified|mentioned)/i.test(x)).join(' · ') + (res.version > 1 ? `  (version ${res.version})` : '');
-  const fit = d.fit_score || 0, v = d.fit_verdict || 'partial';
-  $('fitScore').textContent = fit;
-  $('fitRing').style.setProperty('--v', fit);
-  $('fitRing').style.setProperty('--c', {strong:'#1f8f4e', good:'#2c5fb3', partial:'#e0a100', weak:'#b4232c'}[v]);
+  $('role').textContent = [d.job_title, d.company].filter(Boolean).join(' · ') || 'Tailored CV';
+  $('runMeta').textContent = `Version ${res.version} · ${res.updated} · ${d.engine || ''} · ${res.mode === 'docx' ? (res.converted ? 'converted from PDF' : 'your Word formatting') : 'clean ATS template'}`;
+  $('status').value = res.status || 'not_applied';
+
+  // scores
+  $('sBefore').textContent = sc.match_before + '%'; $('sAfter').textContent = sc.match_after + '%';
+  $('bBefore').style.width = sc.match_before + '%'; $('bAfter').style.width = sc.match_after + '%';
+  const fit = sc.fit, v = sc.fit_verdict || 'unknown';
+  $('sFit').textContent = fit == null ? '-' : fit + '%';
+  $('sReq').textContent = `${sc.req_met} of ${sc.req_total} requirements met` + (sc.req_partial ? `, ${sc.req_partial} partly` : '');
+  const ats = d.ats || [], bad = ats.filter(a => a.status === 'fail').length, warn = ats.filter(a => a.status === 'warn').length;
+  $('sAts').textContent = bad ? `${bad} issue${bad > 1 ? 's' : ''}` : warn ? `${warn} tip${warn > 1 ? 's' : ''}` : 'Clean';
+  $('sAtsT').textContent = `${ats.filter(a => a.status === 'ok').length} checks passed`;
+
+  // fit
+  $('fitScore').textContent = fit == null ? '-' : fit;
+  $('fitRing').style.setProperty('--v', fit || 0);
+  $('fitRing').style.setProperty('--c', { strong:'#1f8f4e', good:'#2c5fb3', partial:'#e0a100', weak:'#b4232c', unknown:'#b4232c' }[v]);
   $('fitVerdict').className = 'verdict v-' + v; $('fitVerdict').textContent = v + ' fit';
   $('fitYears').textContent = d.candidate_years ? 'Your experience: ' + d.candidate_years : '';
   $('fitSummary').textContent = d.fit_summary || '';
@@ -347,30 +533,111 @@ function render(res) {
       <div><b>Job asks:</b> ${esc(f.requirement)}</div><div><b>Your CV shows:</b> ${esc(f.candidate)}</div><div><b>What to do:</b> ${esc(f.advice)}</div></div>`).join('')
     : '<div class="okmsg">✓ No red flags: you meet the stated requirements.</div>';
   $('strengths').innerHTML = (d.strengths || []).map(x => `<li>${esc(x)}</li>`).join('');
-  $('sBefore').textContent = d.match_before + '%'; $('bBefore').style.width = d.match_before + '%';
-  $('sAfter').textContent = d.match_after + '%'; $('bAfter').style.width = d.match_after + '%';
-  const c = s => kws.filter(k => k.status === s).length;
-  $('sCount').textContent = kws.length;
-  $('sSplit').textContent = `${c('added')} added · ${c('already_present')} already there · ${c('missing')} missing`;
-  const order = { high:0, medium:1, low:2 };
-  const sorted = [...kws].sort((a,b) => order[a.importance] - order[b.importance]);
-  $('chips').innerHTML = sorted.map(k => `<span class="chip ${k.status} ${k.importance}" title="${esc(k.note)}">${esc(k.term)}</span>`).join('');
-  $('kwTable').innerHTML = sorted.map(k => `<tr><td><b>${esc(k.term)}</b></td><td>${esc(k.category.replace('_',' '))}</td><td>${k.importance}</td><td><span class="chip ${k.status}">${label[k.status]}</span></td><td>${esc(k.note)}</td></tr>`).join('');
+  const ord = { unmet:0, partial:1, met:2 };
+  $('reqTable').innerHTML = [...(d.requirements || [])].sort((a, b) => ord[a.status] - ord[b.status] || (a.kind === 'required' ? -1 : 1))
+    .map(r => `<tr><td>${esc(r.requirement)}</td><td>${esc(r.kind)}</td><td>${pill(r.status, r.status)}</td><td>${esc(r.evidence)}</td></tr>`).join('');
+  const aord = { fail:0, warn:1, info:2, ok:3 };
+  $('atsTable').innerHTML = [...ats].sort((a, b) => aord[a.status] - aord[b.status])
+    .map(a => `<tr><td style="width:70px">${pill(a.status, { ok:'OK', warn:'Tip', fail:'Fix', info:'Info' }[a.status])}</td><td><b>${esc(a.title)}</b>${a.detail ? '<div class="note" style="margin-top:2px">' + esc(a.detail) + '</div>' : ''}</td></tr>`).join('');
+
+  // CV tab
+  $('convNote').classList.toggle('hidden', !res.converted);
+  const dl = (el, url) => { el.classList.toggle('hidden', !url); if (url) el.href = url + '?download=1'; };
+  dl($('dlPdf'), res.pdf_url); dl($('dlDocx'), res.docx_url); dl($('dlTxt'), res.txt_url);
+  $('hlBox').classList.toggle('hidden', !res.preview_url);
+  document.querySelector('#viewSeg [data-v=original]').classList.toggle('hidden', !res.original_pdf_url);
+  document.querySelector('#viewSeg [data-v=both]').classList.toggle('hidden', !res.original_pdf_url);
+  if (!res.original_pdf_url) view = 'tailored';
+  drawFrames();
+
+  // changes
   $('chTable').innerHTML = (d.changes || []).map(x => `<tr><td>${esc(x.section)}</td><td>${esc(x.what)}</td><td>${esc(x.why)}</td></tr>`).join('') || '<tr><td colspan=3>No changes listed.</td></tr>';
-  $('sugList').innerHTML = (d.suggestions || []).map(s => `<li>${esc(s)}</li>`).join('') || '<li>None - your CV covers the job description.</li>';
-  $('dlDocx').href = res.docx_url + '?download=1';
-  if (res.pdf_url) { $('dlPdf').href = res.pdf_url + '?download=1'; $('dlPdf').classList.remove('hidden'); }
-  else $('dlPdf').classList.add('hidden');
-  $('openHtml').href = res.html_url;
-  updateFrame();
+  const re = kwRegex(kws), mark = s => re ? esc(s).replace(re, '<mark class="kw">$1</mark>') : esc(s);
+  const diff = d.diff || [];
+  $('diffWrap').classList.toggle('hidden', !diff.length);
+  $('diffList').innerHTML = diff.map(x => `<div class="diff"><div class="tag">${{ replace:'Rewritten', insert:'Added', delete:'Removed' }[x.action]}</div>
+      ${x.old ? `<div class="old">${esc(x.old)}</div>` : ''}${x.new ? `<div class="new">${mark(x.new)}</div>` : ''}</div>`).join('');
+
+  // keywords
+  const iord = { high:0, medium:1, low:2 };
+  const sorted = [...kws].sort((a, b) => iord[a.importance] - iord[b.importance]);
+  const label = { already_present:'Already in CV', added:'Added', missing:'Missing' };
+  $('chips').innerHTML = sorted.map(k => `<span class="chip ${k.status} ${k.importance}" title="${esc(k.note)}">${esc(k.term)}</span>`).join('');
+  $('kwTable').innerHTML = sorted.map(k => `<tr><td><b>${esc(k.term)}</b></td><td>${esc((k.category || '').replace('_', ' '))}</td><td>${k.importance}</td><td>${pill(k.status, label[k.status])}</td><td>${esc(k.note)}</td></tr>`).join('');
+  $('sugList').innerHTML = (d.suggestions || []).map(s => `<li>${esc(s)}</li>`).join('') || '<li>None. Your CV covers the job description.</li>';
+
+  renderKit(res);
+  if (tab) document.querySelector(`.tab[data-tab=${tab}]`).click();
 }
-function updateFrame() {
+
+function drawFrames() {
   if (!current) return;
-  $('frame').src = ($('hl').checked ? current.preview_url : current.html_url) + '?t=' + Date.now();
+  const t = Date.now();
+  const tailoredUrl = (current.preview_url && $('hl').checked) ? current.preview_url : (current.pdf_url || current.preview_url);
+  const f = (cap, url) => url ? `<div><div class="cap">${cap}</div><iframe src="${url}?t=${t}#view=FitH"></iframe></div>` : '';
+  const both = view === 'both';
+  $('frames').className = 'frames' + (both ? ' two' : '');
+  $('frames').innerHTML = view === 'original' ? f('Original', current.original_pdf_url)
+    : both ? f('Original', current.original_pdf_url) + f('Tailored', tailoredUrl) : f('Tailored', tailoredUrl);
+  document.querySelectorAll('#viewSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === view));
 }
-$('hl').onchange = updateFrame;
+document.querySelectorAll('#viewSeg button').forEach(b => b.onclick = () => { view = b.dataset.v; drawFrames(); });
+$('hl').onchange = drawFrames;
+
+function copyBtn(text) { return `<button class="copy" data-copy="${esc(text)}">Copy</button>`; }
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  navigator.clipboard.writeText(b.dataset.copy); const o = b.textContent; b.textContent = 'Copied ✓'; setTimeout(() => b.textContent = o, 1200);
+});
+function renderKit(res) {
+  const k = res.kit;
+  $('kitEmpty').classList.toggle('hidden', !!k); $('kitBody').classList.toggle('hidden', !k);
+  if (!k) return;
+  const block = (title, text, extra = '') => `<div class="kitblock"><div class="kh">${title}<span class="sp"></span>${extra}${copyBtn(text)}</div><pre>${esc(text)}</pre></div>`;
+  const noteLen = (k.recruiter_note || '').length;
+  $('kitBody').innerHTML =
+    block('Cover letter', k.cover_letter, res.cover_docx_url ? `<a class="dl alt" style="font-size:12px;padding:5px 10px" href="${res.cover_docx_url}?download=1">Download Word</a>` : '') +
+    block('Email subject line', k.email_subject) +
+    block(`LinkedIn connection note <span class="note" style="margin:0 0 0 6px;font-weight:400">(${noteLen}/300 characters)</span>`, k.recruiter_note) +
+    block('Message to the recruiter (InMail / email)', k.inmail) +
+    block('“Why do you want this role?”', k.why_role) +
+    `<div class="kitblock"><div class="kh">Likely interview questions</div>${(k.interview_questions || []).map(q =>
+      `<details><summary>${esc(q.question)}</summary><pre style="margin-top:6px">${esc(q.talking_points)}</pre></details>`).join('')}</div>` +
+    ((k.red_flag_answers || []).length ? `<div class="kitblock"><div class="kh">How to answer concerns about your red flags</div>${k.red_flag_answers.map(r =>
+      `<details><summary>${esc(r.concern)}</summary><pre style="margin-top:6px">${esc(r.answer)}</pre></details>`).join('')}</div>` : '') +
+    `<button class="ghost" id="kitAgain" style="margin-top:6px">Write the kit again</button>`;
+  $('kitAgain').onclick = () => $('kitBtn').click();
+}
+
+// ---------- applications tracker
+async function refreshCount() {
+  try { const { runs } = await (await fetch('/api/runs')).json(); $('appCount').textContent = runs.length ? `(${runs.length})` : ''; return runs; } catch (e) { return []; }
+}
+async function loadApps() {
+  const runs = await refreshCount();
+  const c = {}; runs.forEach(r => c[r.status] = (c[r.status] || 0) + 1);
+  $('counts').innerHTML = `<div><b>${runs.length}</b><span>Tailored CVs</span></div>` +
+    ['applied', 'interview', 'offer', 'rejected'].map(s => `<div><b>${c[s] || 0}</b><span>${STATUS[s]}</span></div>`).join('');
+  $('appsEmpty').textContent = runs.length ? '' : 'Nothing yet. Tailor your CV for a job and it shows up here.';
+  $('appsTable').innerHTML = runs.map(r => `<tr>
+      <td>${esc((r.created || r.updated || '').slice(0, 10))}</td>
+      <td><b>${esc(r.job_title || '-')}</b>${r.jd_url ? ` <a href="${esc(r.jd_url)}" target="_blank" class="note">posting ↗</a>` : ''}</td>
+      <td>${esc(r.company || '-')}</td>
+      <td>${r.fit == null ? '-' : r.fit + '%'}</td>
+      <td>${r.match_before ?? '-'}% → <b>${r.match_after ?? '-'}%</b></td>
+      <td><select data-run="${r.run_id}" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td><button class="ghost" data-open="${r.run_id}" style="padding:6px 12px">Open</button></td></tr>`).join('');
+  document.querySelectorAll('#appsTable select').forEach(s => s.onchange = () => post('/api/run-status', { run_id: s.dataset.run, status: s.value }).then(loadApps));
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = async () => {
+    const res = await (await fetch('/api/run/' + b.dataset.open)).json();
+    document.querySelector('nav button[data-view=tailor]').click();
+    render(res, 'ov');
+    $('jdText').value = res.jd_text || ''; $('jdUrl').value = res.jd_url || '';
+  });
+}
+
 loadState(true);
-$('engine').onchange = () => { $('modelBox').style.visibility = $('engine').value === 'claude' ? 'visible' : 'hidden'; };
 </script>
 </body>
 </html>

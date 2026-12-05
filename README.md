@@ -1,26 +1,25 @@
 # CV Tailor
 
-Upload your CV and a job description. Claude Code pulls out the JD keywords and rewrites your CV around them, without making anything up.
+Upload your CV and a job (link or text). The AI rewrites your CV for that job **in your own format**, tells you honestly how well you fit, and writes your application kit.
 
 ## Run
-Double-click `start.bat` (or run `python app.py`). The browser opens http://localhost:8765.
+Double-click `start.bat` (it also closes any old copy that's still running). The browser opens http://localhost:8765.
 
-Needs: Python 3.10+, PyMuPDF, python-docx, Edge or Chrome (for the PDF), and the `claude` CLI logged in. No API key: it uses your Claude Code login (`claude -p`).
+Needs: Python 3.10+, `pip install -r requirements.txt`, LibreOffice or Microsoft Word (for PDFs in your format), and either the `claude` CLI logged in or an NVIDIA key in `.env` (copy `.env.example`).
 
-## How it works
-1. Your CV (PDF/DOCX/TXT) is turned into text; the JD is pasted or uploaded.
-2. `claude -p` is called with a strict JSON schema and these rules: use the JD's exact wording, only add a keyword when your CV already shows evidence for it, keep every job, date and number, no keyword stuffing.
-3. You get: before/after match score, every keyword marked Added / Already in CV / Missing, a list of changes, suggestions for the missing keywords, and the new CV as PDF and DOCX.
-4. "Want changes?" sends a follow-up request (e.g. "shorter summary") and creates the next version.
+## What it does
+- **Keeps your formatting**: upload your CV as **Word (.docx)** and only the words change. Fonts, colours, bullets, spacing and layout stay the same. If you upload a PDF, the app asks for the Word file, or converts the PDF (close, but check it), or uses a clean ATS template.
+- **Real rewrite, not just keywords**: sharper headline and summary, results-led bullets, the most relevant work first, standard ATS headings, the job's language. It never invents jobs, dates, numbers or skills.
+- **Honest scores, calculated by code**:
+  - *CV match before → after*: share of the job's keywords really found in your CV text (weighted by importance).
+  - *Job fit*: share of the job's requirements your background meets. Rewording can't change this.
+  - *ATS check*: rule-based checks (contact details, headings, text boxes, tables, length, date formats, page count).
+- **Red alerts and warnings**: e.g. "needs 3+ years, you have about 1.5", with advice on what to do.
+- **Job links**: LinkedIn (no login needed), Greenhouse, Lever, most company career pages. Indeed and other sites that block bots: paste the text.
+- **Application kit**: cover letter (Word), email subject, LinkedIn note, recruiter InMail, "Why this role?" answer, likely interview questions with talking points, and answers for your red flags.
+- **Quick changes**: one-click "fit on one page", "more results-focused" and similar, or type your own request. Each change is a new version.
+- **My applications**: every tailored CV is saved with its job, scores and status (applied / interview / offer / rejected).
+- **Saved CV**: your last CV is remembered. You can start the next job from your last tailored version.
+- **Models**: Claude (default, Opus, Sonnet, Haiku) through Claude Code, or NVIDIA Nemotron 3 Ultra.
 
-Every run is saved in `runs/<date-time>/`: original text, JD, JSON result, and each version's PDF/DOCX/HTML.
-
-## Engines
-Pick one in the UI:
-- **Claude Code**: uses your local `claude` login (`claude -p`), with Opus/Sonnet/Haiku to choose from.
-- **NVIDIA Nemotron 3 Ultra**: copy `.env.example` to `.env` and set `NVIDIA_API_KEY`. `.env` is git-ignored.
-
-## Job links, job fit and saved CV
-- **Job link**: paste a LinkedIn job link (or Greenhouse, Lever, company career pages and other sites) and press Fetch. The job text fills in so you can check it. Some sites (e.g. Indeed) block automatic access; paste the text for those.
-- **Job fit**: a 0-100 fit score, a strong/good/partial/weak verdict, your experience worked out from your CV dates, reasons you fit, and red flags. A **red alert** means a required item isn't met (e.g. 3+ years asked, you have 1.5). A **warning** means it's preferred or unclear (e.g. location).
-- **Saved CV**: your last uploaded CV and last tailored result are kept in `cache/` and come back when you reopen the app. Choose "Start from: my last tailored CV" to build on it. "Forget" removes the saved CV. `cache/` is git-ignored.
+Private files (git-ignored): `.env` (API key), `cache/` (saved CV), `runs/` (all versions).
