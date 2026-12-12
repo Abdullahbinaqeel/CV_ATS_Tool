@@ -25,6 +25,30 @@ Needs: Python 3.10+, `pip install -r requirements.txt`, LibreOffice or Microsoft
 
 Private files (git-ignored): `.env` (API key), `cache/` (saved CV), `runs/` (working files, all versions), `applications/` (your applications).
 
+## Install (for anyone)
+
+1. Install **Python 3.11+**, then in this folder run `pip install -r requirements.txt`.
+2. Give it an AI: install **Claude Code** and log in (`claude` once), and/or copy `.env.example` to `.env` and add
+   any API key (Groq, Gemini, OpenAI, NVIDIA, ...). Groq's free tier is good for job screening.
+3. Optional, for exact-format PDFs: install **LibreOffice**.
+4. Double-click `start.bat` (or `python app.py`). The browser opens at http://localhost:8765.
+5. A **setup wizard** runs on first start: choose *just tailor my CV* or *also find jobs for me*, then add your CV,
+   your profile links (GitHub, portfolio, LinkedIn text, extra facts), the jobs you want, your AI engines and the
+   Chrome extension. Reopen it any time with the gear button.
+
+Each person runs their own copy: CV, profile, settings, jobs and applications stay in local git-ignored folders.
+
+## Everything stays in sync
+
+- Filters and engines are one settings file used by both the app and the extension. A change in either shows up in
+  the other within seconds.
+- Changing a filter or the fit threshold re-checks all scanned jobs at once, without any AI calls. Jobs that now pass
+  the filters but were never screened go to the AI queue.
+- Rebuilding your profile re-screens your recent open jobs. If your CV changes, the app asks you to rebuild the
+  profile first; with no profile, the jobs are re-screened straight away.
+- Tailoring a job from the inbox marks it as tailored and links it to its application folder. Status changes there
+  show in the inbox.
+
 ## Job Scout (Chrome extension + job inbox)
 
 Finds jobs that fit you, so you only tailor and apply where you have a real chance.

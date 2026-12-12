@@ -181,6 +181,19 @@
   .small { padding:6px 10px !important; font-size:12px !important; }
   #viewScout { grid-template-columns:1fr 1fr; } #viewScout .full { grid-column:1 / -1; }
   @media (max-width:1100px) { #viewScout { grid-template-columns:1fr; } .grid2 { grid-template-columns:1fr; } }
+  .setup { max-width:820px; width:100%; margin:10px auto 40px; padding:26px 30px; }
+  .wt { font-size:22px; text-transform:none; letter-spacing:0; color:var(--ink); margin:6px 0 8px; }
+  .steps { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+  .steps span { font-size:12px; padding:4px 10px; border-radius:20px; background:var(--soft2); color:var(--mute); }
+  .steps span.on { background:var(--acc); color:#fff; } .steps span.done { background:var(--greenbg); color:var(--green); }
+  .choices { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+  .choice { border:2px solid var(--outline); border-radius:12px; padding:16px; cursor:pointer; display:flex; flex-direction:column; gap:8px; }
+  .choice:hover { background:var(--soft); } .choice.on { border-color:var(--acc2); background:var(--tint); }
+  .choice b { font-size:15px; } .choice span { font-size:13px; line-height:1.45; } .choice small { color:var(--mute); font-size:12px; }
+  .setupnav { display:flex; align-items:center; gap:10px; margin-top:22px; }
+  .setupnav .primary { width:auto; margin:0; padding:11px 22px; } .setupnav .sp { margin-left:auto; }
+  code { background:var(--soft2); padding:1px 5px; border-radius:4px; font-size:12px; }
+  @media (max-width:800px) { .choices { grid-template-columns:1fr; } }
   @media (max-width:1100px) { main { grid-template-columns:1fr; } .frames.two { grid-template-columns:1fr; } .scores { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -194,6 +207,7 @@
     <button class="iconbtn" id="palBtn" title="Border colour (dark mode)"></button>
     <div class="palette hidden" id="palette"><div class="pt">Box border colour</div><div class="swatches" id="swatches"></div></div>
   </div>
+  <button class="iconbtn" id="setupBtn" title="Setup: CV, profile, preferences, AI engines, extension"></button>
   <button class="iconbtn" id="themeBtn" title="Light / dark theme"></button>
 </header>
 
@@ -333,7 +347,7 @@
             <button>Put more focus on leadership</button><button>Make bullets more results-focused</button><button>Use simpler, plainer English</button>
           </div>
           <div class="refine">
-            <textarea id="refineText" rows="2" placeholder="e.g. I did use Kubernetes at MyndEdge - add it there."></textarea>
+            <textarea id="refineText" rows="2" placeholder="e.g. I did use Docker in my last job - add it there."></textarea>
             <button class="ghost" id="refineBtn">Apply</button>
           </div>
           <div class="note">Uses the AI model chosen on the left. Each change makes a new version.</div>
@@ -368,6 +382,16 @@
   </section>
 </main>
 
+<main id="viewSetup" class="hidden" style="grid-template-columns:1fr">
+  <div class="card setup">
+    <div class="steps" id="stepDots"></div>
+    <div id="stepBody"></div>
+    <div class="err" id="setupErr"></div>
+    <div class="setupnav"><button class="ghost" id="stepBack">Back</button><span class="sp"></span>
+      <button class="link hidden" id="stepSkip">Skip for now</button><button class="primary" id="stepNext">Continue</button></div>
+  </div>
+</main>
+
 <main id="viewScout" class="hidden">
   <div class="card full">
     <div class="toprow"><h2>Job search</h2><span class="note" style="margin:0" id="scoutLine"></span><span class="sp"></span>
@@ -392,7 +416,7 @@
   <div class="card">
     <div class="toprow"><h2>Your profile (AI knowledge)</h2><span class="sp"></span><span class="note" style="margin:0" id="profVer"></span></div>
     <div class="note" style="margin:0 0 6px">Your saved CV plus these sources become a skill evidence map. Screening uses it to judge fit, and tailoring may add proven skills/projects your CV doesn't show yet.</div>
-    <label class="lbl">GitHub username</label><input type="text" id="pGithub" placeholder="abdullahbinaqeel">
+    <label class="lbl">GitHub username</label><input type="text" id="pGithub" placeholder="your-username">
     <label class="lbl">Portfolio website</label><input type="text" id="pPortfolio" placeholder="https://...">
     <label class="lbl">LinkedIn profile text <small class="note">(LinkedIn blocks automatic reading: open your profile, select all, paste)</small></label>
     <textarea id="pLinkedin" rows="3" placeholder="Paste your LinkedIn About / Experience / Skills text"></textarea>
@@ -434,6 +458,7 @@ const ICON = {
   sun: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   moon: svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
   palette: svg('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-3.9-4-7.2-9-7.2z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/>'),
+  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
   folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', 'class="icon"'),
 };
 const STATUS = { not_applied:'Not applied', applied:'Applied', interview:'Interview', offer:'Offer', rejected:'Rejected' };
@@ -532,6 +557,7 @@ async function loadState(renderLast) {
     }
     buildModels(st);
     $('baseBox').classList.toggle('hidden', !st.last);
+    if (renderLast && st.settings && !st.settings.setup.done) setTimeout(openSetup, 0);
     if (st.last) {
       $('lastInfo').textContent = `(${[st.last.data.job_title, st.last.data.company].filter(Boolean).join(' · ')}, v${st.last.version}, ${st.last.updated})`;
       if (renderLast) {
@@ -849,6 +875,7 @@ function setOutline(c) {
 $('swatches').innerHTML = OUTLINES.map(([n, c]) => `<button class="sw" title="${n}" data-c="${c}" style="background:${c}"></button>`).join('');
 document.querySelectorAll('.sw').forEach(b => b.onclick = () => setOutline(b.dataset.c));
 $('palBtn').innerHTML = ICON.palette;
+$('setupBtn').innerHTML = ICON.gear;
 $('palBtn').onclick = e => { e.stopPropagation(); $('palette').classList.toggle('hidden'); };
 document.addEventListener('click', e => { if (!e.target.closest('#palWrap')) $('palette').classList.add('hidden'); });
 setOutline(localStorage.getItem('cvt-outline') || OUTLINES[0][1]);
@@ -956,9 +983,9 @@ const PREF_FIELDS = [
 ];
 const ENG_FIELDS = [['engines.screen', 'Screening (fast, every job)'], ['engines.deep', 'Deep check (good jobs only)'], ['engines.tailor', 'Tailoring + profile']];
 const getP = (o, path) => path.split('.').reduce((a, k) => a && a[k], o);
-const fid = path => 'f_' + path.replace('.', '_');
-function fieldHtml([path, label, type, hint]) {
-  const v = getP(SETTINGS, path), id = fid(path);
+const fid = (path, pre = 'f_') => pre + path.replace('.', '_');
+function fieldHtml([path, label, type, hint], pre = 'f_') {
+  const v = getP(SETTINGS, path), id = fid(path, pre);
   const wide = ['list', 'text'].includes(type) ? 'full' : '';
   let input;
   if (type === 'list') input = `<input type="text" id="${id}" value="${esc((v || []).join(', '))}">`;
@@ -995,7 +1022,9 @@ $('saveSettings').onclick = async () => {
   try {
     const r = await post('/api/settings', { patch: readSettings() });
     SETTINGS = r.settings; ST.settings = SETTINGS; drawSettings();
-    $('settingsNote').textContent = 'Saved. New jobs use these filters. Press "Re-screen all" to apply them to jobs already scanned.';
+    const ev = r.reevaluated;
+    $('settingsNote').textContent = 'Saved (the extension uses the same filters).' + (ev ? ` Scanned jobs re-checked at once: ${ev.shortlisted} in inbox, ${ev.low_fit} low fit, ${ev.filtered} filtered` + (ev.queued ? `, ${ev.queued} now pass the filters and are being screened.` : '.') : '');
+    loadInbox(); loadAllJobs(); loadStatus();
     modelsBuilt = false; buildModels(ST);
   } catch (e) { $('settingsNote').textContent = e.message; }
 };
@@ -1019,6 +1048,7 @@ async function loadStatus() {
     const w = [];
     if (!s.has_cv) w.push('Upload your CV on the Tailor page first: screening needs it.');
     if (!s.profile_version) w.push('Build your profile below for better screening (GitHub and portfolio skills count as evidence).');
+    if (s.profile_stale) w.push('Your CV changed after the profile was built. Rebuild the profile so screening and tailoring use the new CV (open jobs are then re-screened automatically).');
     if (!s.screen_wanted_ok) w.push(`Screening engine "${s.screen_wanted}" has no API key, so ${s.screen_engine || 'nothing'} is used instead. Add the key to .env and restart.`);
     Object.entries(s.adapter_health || {}).forEach(([a, h]) => { if (h.fallback) w.push(`${a}: page layout not recognised (${h.at}); the generic reader was used, so details may be less accurate.`); });
     $('scoutWarn').innerHTML = w.map(x => `<div class="box warn">${esc(x)}</div>`).join('');
@@ -1077,7 +1107,7 @@ $('buildProfile').onclick = async () => {
       await new Promise(r => setTimeout(r, 1500));
       const j = await (await fetch('/api/job/' + job_id)).json();
       $('profStep').textContent = j.step || '';
-      if (j.status === 'done') { drawProfile(j.result.profile); $('profStep').textContent = 'Profile ready. Press "Re-screen all" to re-check scanned jobs with it.'; break; }
+      if (j.status === 'done') { drawProfile(j.result.profile); $('profStep').textContent = 'Profile ready.' + (j.result.requeued ? ` ${j.result.requeued} open jobs are being screened again with it.` : ''); break; }
       if (j.status === 'error') throw new Error(j.error);
     }
     loadState(false);
@@ -1087,6 +1117,271 @@ $('buildProfile').onclick = async () => {
 setInterval(() => { if (!$('viewScout').classList.contains('hidden') && !document.hidden) loadStatus(); }, 8000);
 if (location.hash === '#inbox') setSide('inbox');
 if (location.hash === '#scout') setTimeout(() => document.querySelector('nav button[data-view=scout]').click(), 300);
+
+// ---------- Setup wizard (first run, or the gear button)
+const SENIOR_WORDS = ['Senior', 'Sr', 'Lead', 'Principal', 'Staff', 'Head', 'Director', 'Manager', 'Architect', 'VP'];
+const W = { step: 0, mode: null, profileJob: null, profile: null, sources: null, openedAt: 0 };
+const WIZ_PREFS = [
+  ['prefs.title_keywords', 'Job titles should contain one of', 'list', 'Short words from the titles you want, e.g. AI, Backend, Data Analyst. Empty = any title.'],
+  ['prefs.exclude_title_words', 'Skip titles containing', 'list', 'Seniority words above your level, e.g. Senior, Lead.'],
+  ['prefs.locations', 'Locations you accept', 'list', 'Cities or countries. Add "Remote" to accept remote jobs anywhere. Empty = anywhere.'],
+  ['prefs.work_modes', 'Work modes', 'modes'],
+  ['prefs.years_experience', 'Your real years of professional experience', 'number', 'Jobs asking for much more are filtered out. 0 = don\'t filter by years.'],
+  ['prefs.threshold', 'Show me jobs with a fit of at least (%)', 'number', '70 is a good start.'],
+  ['prefs.visa_note', 'Where you can work (visa / authorization)', 'text', 'e.g. "Based in Pakistan, remote only, needs sponsorship to relocate".'],
+];
+const wizSteps = () => W.mode === 'manual' ? ['welcome', 'cv', 'engines'] : ['welcome', 'cv', 'profile', 'prefs', 'engines', 'extension'];
+const STEP_TITLE = { welcome: 'Start', cv: 'Your CV', profile: 'Your profile', prefs: 'Jobs you want', engines: 'AI engines', extension: 'Chrome extension' };
+function showSetup(on) {
+  $('viewSetup').classList.toggle('hidden', !on);
+  document.querySelector('nav').classList.toggle('hidden', on);
+  $('sideBtn').classList.toggle('hidden', on);
+  if (on) ['viewTailor', 'viewApps', 'viewScout'].forEach(v => $(v).classList.add('hidden'));
+  else document.querySelector('nav button.on').click();
+}
+async function openSetup() {
+  if (!ST) await loadState(false);
+  W.mode = (SETTINGS.setup && SETTINGS.setup.mode) || null; W.step = 0; W.openedAt = Date.now();
+  try { const r = await api('/api/profile'); W.sources = r.sources; W.profile = r.profile; } catch (_) {}
+  showSetup(true); drawStep();
+}
+function setupErr(m) { $('setupErr').textContent = m || ''; $('setupErr').style.display = m ? 'block' : 'none'; }
+function drawStep() {
+  setupErr('');
+  const list = wizSteps(), id = list[W.step];
+  $('stepDots').innerHTML = list.map((s, i) => `<span class="${i === W.step ? 'on' : i < W.step ? 'done' : ''}">${i + 1}. ${STEP_TITLE[s]}</span>`).join('');
+  $('stepBody').innerHTML = STEPS[id].html();
+  if (STEPS[id].bind) STEPS[id].bind();
+  $('stepBack').style.visibility = W.step ? 'visible' : 'hidden';
+  const last = W.step === list.length - 1;
+  $('stepNext').textContent = last ? 'Finish and open CV Tailor' : 'Continue';
+  $('stepSkip').classList.toggle('hidden', id !== 'extension');
+}
+$('stepBack').onclick = () => { if (W.step) { W.step--; drawStep(); } };
+$('stepSkip').onclick = () => finishSetup();
+$('stepNext').onclick = async () => {
+  const list = wizSteps(), id = list[W.step];
+  $('stepNext').disabled = true;
+  try {
+    if (STEPS[id].next) await STEPS[id].next();
+    if (W.step === list.length - 1) return finishSetup();
+    W.step++; drawStep();
+  } catch (e) { setupErr(e.message); }
+  finally { $('stepNext').disabled = false; }
+};
+async function finishSetup() {
+  const r = await post('/api/settings', { patch: { setup: { done: true, mode: W.mode || 'manual' } } });
+  SETTINGS = r.settings; ST.settings = SETTINGS;
+  showSetup(false);
+  document.querySelector('nav button[data-view=tailor]').click();
+  setSide(W.mode === 'scout' ? 'inbox' : 'manual');
+  loadState(false);
+}
+function profileLine() {
+  if (W.profileJob) return `<div class="box">Building your profile in the background: <span id="wzProfStep">starting…</span></div>`;
+  if (W.profile) return `<div class="box ok">Profile built ${esc(fmtVer(W.profile.version))}: ${(W.profile.skills || []).length} skills, ${(W.profile.projects || []).length} projects.</div>`;
+  return '';
+}
+async function watchProfile() {
+  if (!W.profileJob) return;
+  const j = await (await fetch('/api/job/' + W.profileJob)).json();
+  if (j.status === 'running') { const el = $('wzProfStep'); if (el) el.textContent = j.step || ''; return setTimeout(watchProfile, 2000); }
+  W.profileJob = null;
+  if (j.status === 'done') { W.profile = j.result.profile; if (wizSteps()[W.step] === 'prefs') suggestPrefs(true); }
+  else setupErr('Profile build failed: ' + (j.error || '') + ' You can continue and rebuild it later on the Job search page.');
+  if (!$('viewSetup').classList.contains('hidden')) { const id = wizSteps()[W.step]; if (['profile', 'prefs'].includes(id)) { const keep = readWizPrefs(); drawStep(); if (id === 'prefs') fillWizPrefs(keep); } }
+}
+function readWizPrefs() {
+  if (!$('w_prefs_threshold')) return null;
+  const patch = {};
+  WIZ_PREFS.forEach(([path, , type]) => {
+    const el = $(fid(path, 'w_')), k = path.split('.')[1];
+    patch[k] = type === 'modes' ? [...el.querySelectorAll('input:checked')].map(i => i.value) : el.value;
+  });
+  return patch;
+}
+function fillWizPrefs(v) {
+  if (!v) return;
+  WIZ_PREFS.forEach(([path, , type]) => {
+    const el = $(fid(path, 'w_')), k = path.split('.')[1];
+    if (!el) return;
+    if (type === 'modes') el.querySelectorAll('input').forEach(i => i.checked = v[k].includes(i.value)); else el.value = v[k];
+  });
+}
+function suggestPrefs(onlyEmpty) {
+  const p = W.profile;
+  if (!p) return;
+  const set = (path, val) => { const el = $(fid(path, 'w_')); if (el && (!onlyEmpty || !el.value.trim() || el.value === '0' || el.value === '0.0')) el.value = val; };
+  const yrs = +p.years_experience || 0;
+  set('prefs.years_experience', yrs);
+  let kws = p.title_keywords || [];
+  if (!kws.length) kws = [...new Set((p.target_roles || []).flatMap(r => r.split(/[\/,()]+/)).map(x => x.replace(/\b(engineer|developer|specialist|officer)\b/gi, '').trim()).filter(x => x.length > 1))];
+  set('prefs.title_keywords', kws.join(', '));
+  set('prefs.exclude_title_words', (yrs < 3 ? SENIOR_WORDS : yrs < 6 ? ['Principal', 'Staff', 'Head', 'Director', 'VP'] : []).join(', '));
+  if (p.location) set('prefs.locations', [...new Set([...p.location.split(',').map(x => x.trim()).filter(Boolean), 'Remote'])].join(', '));
+}
+const STEPS = {
+  welcome: {
+    html: () => `<h2 class="wt">Welcome to CV Tailor</h2>
+      <p class="note" style="font-size:14px">It tailors your CV to each job without changing your formatting or inventing anything, scores your fit honestly, and can find matching jobs for you. Choose how you want to use it (you can change this later with the gear button).</p>
+      <div class="choices">
+        <div class="choice ${W.mode === 'scout' ? 'on' : ''}" data-mode="scout"><b>Tailor my CV and find jobs for me</b><span>Recommended. A Chrome extension reads jobs on LinkedIn, Indeed and Rozee.pk, the AI screens them against your profile, and the best ones appear in your inbox.</span><small>Needs: your CV, your profile links, job preferences, the extension.</small></div>
+        <div class="choice ${W.mode === 'manual' ? 'on' : ''}" data-mode="manual"><b>Just tailor my CV</b><span>Paste a job link or description yourself and get a tailored CV, fit check and application kit.</span><small>Needs: your CV.</small></div>
+      </div>`,
+    bind: () => document.querySelectorAll('.choice').forEach(c => c.onclick = () => { W.mode = c.dataset.mode; drawStep(); }),
+    next: async () => { if (!W.mode) throw new Error('Pick one of the two options.'); },
+  },
+  cv: {
+    html: () => `<h2 class="wt">Your CV</h2>
+      <p class="note" style="font-size:14px">Upload the <b>Word (.docx)</b> version if you have it: then your exact formatting is kept. PDF and text work too.</p>
+      ${savedCv ? `<div class="saved"><div>Saved CV: <b>${esc(savedCv.name)}</b><br><small>saved ${esc(savedCv.saved)}</small></div><button class="link" id="wzCvChange">Upload a different one</button></div>` : ''}
+      <div class="drop ${savedCv ? 'hidden' : ''}" id="wzDrop">Drop your CV here or click to choose<br><small>.docx (best), .pdf or .txt</small></div>
+      <input type="file" id="wzCvFile" accept=".docx,.pdf,.txt,.md" hidden>
+      <div class="note" id="wzCvNote"></div>`,
+    bind: () => {
+      const drop = $('wzDrop'), inp = $('wzCvFile');
+      if ($('wzCvChange')) $('wzCvChange').onclick = () => inp.click();
+      drop.onclick = () => inp.click();
+      ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+      ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+      const up = async f => {
+        $('wzCvNote').textContent = 'Reading ' + f.name + '…'; setupErr('');
+        try {
+          const r = await post('/api/cv', { cv_file: { name: f.name, b64: await readB64(f) } });
+          await loadState(false);
+          drawStep();
+          $('wzCvNote').textContent = `Saved (${r.chars} characters read).` + (r.profile_stale ? ' Your CV changed, so the profile will be rebuilt in the next step.' : '');
+        } catch (e) { $('wzCvNote').textContent = ''; setupErr(e.message); }
+      };
+      inp.onchange = e => e.target.files[0] && up(e.target.files[0]);
+      drop.addEventListener('drop', e => e.dataTransfer.files[0] && up(e.dataTransfer.files[0]));
+    },
+    next: async () => { if (!savedCv) throw new Error('Upload your CV to continue.'); },
+  },
+  profile: {
+    html: () => {
+      const s = W.sources || {};
+      return `<h2 class="wt">Your profile</h2>
+      <p class="note" style="font-size:14px">The AI reads these to learn what you can really do. Every skill it finds is linked to its proof, so screening is accurate and tailoring can add proven skills your CV doesn't mention yet. All optional, but each one makes the matching better.</p>
+      <label class="lbl">GitHub username or link</label><input type="text" id="wzGithub" value="${esc(s.github || '')}" placeholder="your-username">
+      <label class="lbl">Portfolio / personal website</label><input type="text" id="wzPortfolio" value="${esc(s.portfolio || '')}" placeholder="https://…">
+      <label class="lbl">LinkedIn profile text</label>
+      <textarea id="wzLinkedin" rows="3" placeholder="Open your LinkedIn profile, select everything (Ctrl+A), copy and paste here. LinkedIn blocks automatic reading.">${esc(s.linkedin_text || '')}</textarea>
+      <label class="lbl">Extra true facts not in your CV</label>
+      <textarea id="wzNotes" rows="3" placeholder="e.g. Freelance: built 3 Shopify stores (2024). AWS Cloud Practitioner (2025). Fluent in Arabic.">${esc(s.notes || '')}</textarea>
+      ${profileLine()}`;
+    },
+    next: async () => {
+      const src = { github: $('wzGithub').value, portfolio: $('wzPortfolio').value, linkedin_text: $('wzLinkedin').value, notes: $('wzNotes').value };
+      const old = W.sources || {};
+      const changed = ['github', 'portfolio', 'linkedin_text', 'notes'].some(k => (src[k] || '').trim() !== (old[k] || '').trim());
+      W.sources = (await post('/api/profile/sources', src)).sources;
+      const sync = (await api('/api/sync'));
+      if (!W.profileJob && (!W.profile || changed || sync.profile_stale)) {
+        W.profileJob = (await post('/api/profile/build', {})).job_id;     // runs in the background
+        setTimeout(watchProfile, 1500);
+      }
+    },
+  },
+  prefs: {
+    html: () => `<h2 class="wt">Jobs you want</h2>
+      <p class="note" style="font-size:14px">These filters run before any AI, for free, and are shared with the Chrome extension. Every filtered job keeps its reason, and you can change them any time.</p>
+      ${profileLine()}
+      ${W.profile ? `<button class="ghost small" id="wzSuggest" style="margin-top:8px">Fill in from my profile</button>` : ''}
+      <div class="grid2">${WIZ_PREFS.map(f => fieldHtml(f, 'w_')).join('')}</div>`,
+    bind: () => {
+      if ($('wzSuggest')) $('wzSuggest').onclick = () => suggestPrefs(false);
+      if (W.profile) suggestPrefs(true);
+    },
+    next: async () => {
+      const v = readWizPrefs();
+      if (!v.work_modes.length) throw new Error('Pick at least one work mode.');
+      if (isNaN(parseFloat(v.years_experience))) throw new Error('Years of experience must be a number (0 if you prefer not to filter).');
+      const r = await post('/api/settings', { patch: { prefs: v } });
+      SETTINGS = r.settings; ST.settings = SETTINGS;
+    },
+  },
+  engines: {
+    html: () => {
+      const provs = ST.providers || [], claude = ST.engines.claude;
+      const any = claude || provs.some(p => p.available);
+      const row = (ok, name, how) => `<tr><td>${ok ? pill('met', 'ready') : pill('not_applied', 'not set')}</td><td><b>${name}</b></td><td class="note">${how}</td></tr>`;
+      return `<h2 class="wt">AI engines</h2>
+        <p class="note" style="font-size:14px">CV Tailor needs at least one AI. <b>Claude Code</b> uses your own Claude login (no API key). Other providers need a key in the <b>.env</b> file next to app.py; restart CV Tailor after adding one.</p>
+        ${any ? '' : '<div class="box warn">No AI is available yet. Install Claude Code and log in, or add an API key to .env, then restart CV Tailor.</div>'}
+        <table>${row(claude, 'Claude Code', claude ? 'found on this computer' : 'install from claude.com/claude-code and run <code>claude</code> once to log in')}
+        ${provs.map(p => row(p.available, esc(p.label), p.available ? esc(p.model) : 'add <code>' + esc(p.key) + '</code> to .env')).join('')}</table>
+        <div class="grid2" style="margin-top:8px">
+          <div><label class="lbl">Tailoring + profile</label><select id="wzEngTailor">${engineOptions(SETTINGS.engines.tailor)}</select></div>
+          ${W.mode === 'scout' ? `<div><label class="lbl">Screening (fast, every job)</label><select id="wzEngScreen">${engineOptions(SETTINGS.engines.screen)}</select><div class="note">Groq is fast and has a free tier (console.groq.com/keys).</div></div>
+          <div><label class="lbl">Deep check (good jobs only)</label><select id="wzEngDeep">${engineOptions(SETTINGS.engines.deep)}</select></div>` : ''}
+        </div><div class="note">If a chosen engine has no key or fails, the next available one is used automatically.</div>`;
+    },
+    next: async () => {
+      if (!(ST.engines.claude || (ST.providers || []).some(p => p.available))) throw new Error('Set up at least one AI engine first (see above), then restart CV Tailor.');
+      const eng = { tailor: $('wzEngTailor').value };
+      if ($('wzEngScreen')) { eng.screen = $('wzEngScreen').value; eng.deep = $('wzEngDeep').value; }
+      const r = await post('/api/settings', { patch: { engines: eng } });
+      SETTINGS = r.settings; ST.settings = SETTINGS;
+      modelsBuilt = false; buildModels(ST);
+    },
+  },
+  extension: {
+    html: () => `<h2 class="wt">Chrome extension</h2>
+      <ol class="clean" style="font-size:14px;line-height:1.7">
+        <li>Open <b>chrome://extensions</b> in Chrome (or edge://extensions in Edge).</li>
+        <li>Turn on <b>Developer mode</b> (top right).</li>
+        <li>Click <b>Load unpacked</b> and choose this folder: <code id="wzExtPath">${esc((ST.root || '') + '\\extension')}</code> <button class="copy" data-copy="${esc((ST.root || '') + '\\extension')}">Copy</button></li>
+        <li>Pin the extension and <b>click its icon once</b>: it connects to CV Tailor by itself.</li>
+        <li>On LinkedIn, Indeed or Rozee.pk open a job search and press <b>Scan this page</b>.</li>
+      </ol>
+      <div id="wzExt" class="box">Waiting for the extension…</div>
+      <p class="note">The extension only reads job pages and only talks to CV Tailor on this computer. It never clicks Apply or fills forms.</p>`,
+    bind: () => {
+      const tick = async () => {
+        if (wizSteps()[W.step] !== 'extension' || $('viewSetup').classList.contains('hidden')) return;
+        try {
+          const s = await api('/api/scout/status');
+          const seen = s.ext_seen ? new Date(s.ext_seen.replace(' ', 'T')).getTime() : 0;
+          const el = $('wzExt');
+          if (el && seen && Date.now() - seen < 10 * 60 * 1000) { el.className = 'box ok'; el.textContent = `Extension connected (last seen ${s.ext_seen}).`; }
+        } catch (_) {}
+        setTimeout(tick, 2500);
+      };
+      tick();
+    },
+  },
+};
+$('setupBtn').onclick = () => openSetup();
+
+// ---------- live sync: anything changed elsewhere (extension, another tab, the screening workers) shows up here
+let SYNC = null;
+function syncModelSelect() {
+  const want = SETTINGS && SETTINGS.engines.tailor;
+  if (want != null && [...$('model').options].some(o => o.value === want && !o.disabled)) $('model').value = want;
+}
+async function syncTick() {
+  if (!TOKEN || document.hidden) return;
+  try {
+    const s = await api('/api/sync');
+    if (SYNC) {
+      const scoutOpen = !$('viewScout').classList.contains('hidden');
+      if (s.settings_rev !== SYNC.settings_rev) {
+        const r = await api('/api/settings');
+        SETTINGS = r.settings; if (ST) ST.settings = SETTINGS;
+        const a = document.activeElement, editing = a && a.closest && a.closest('#prefForm, #engForm, #viewSetup');
+        if (scoutOpen && !editing) drawSettings();
+        syncModelSelect();
+      }
+      if (s.jobs_rev !== SYNC.jobs_rev) { loadInbox(); if (scoutOpen) { loadAllJobs(); loadStatus(); } }
+      if (s.profile_version !== SYNC.profile_version) { if (scoutOpen) loadProfile(); loadState(false); }
+      else if (s.cv_saved !== SYNC.cv_saved) loadState(false);
+    }
+    SYNC = s;
+  } catch (_) {}
+}
+setInterval(syncTick, 4000);
+if (location.hash === '#setup') setTimeout(openSetup, 300);
 
 loadState(true);
 </script>

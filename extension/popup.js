@@ -23,7 +23,7 @@ const FIELDS = [
   ['engines.tailor', 'Tailoring engine', 'engine'],
 ];
 const STATE = { shortlisted: 'In inbox', queued: 'Queued', processing: 'Screening', needs_page: 'Waiting for page', low_fit: 'Low fit', filtered: 'Filtered', tailored: 'Tailored', error: 'Errors' };
-let S = null, PROV = [], CLAUDE = false;
+let S = null, PROV = [], CLAUDE = false, REV = null;
 const getP = (o, p) => p.split('.').reduce((a, k) => a && a[k], o);
 const fid = p => 'f_' + p.replace('.', '_');
 
@@ -54,8 +54,14 @@ function readForm() {
 
 async function refresh() {
   try {
-    const [st, set] = await Promise.all([api('/api/scout/status'), S ? Promise.resolve(null) : api('/api/settings')]);
-    if (set) { S = set.settings; PROV = set.providers; CLAUDE = set.claude; drawForm(); }
+    const st = await api('/api/scout/status');
+    // Settings changed in CV Tailor (or another window)? Reload them, unless you are typing in the form right now.
+    const editing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#form');
+    if (!S || (st.settings_rev !== REV && !editing)) {
+      const set = await api('/api/settings');
+      S = set.settings; PROV = set.providers; CLAUDE = set.claude; REV = set.rev; drawForm();
+      if (S.setup) $('setupBox').classList.toggle('hidden', !!S.setup.done);
+    }
     $('dot').className = 'dot on'; $('offline').classList.add('hidden'); $('main').classList.remove('hidden');
     const c = st.counts;
     $('counts').innerHTML = Object.entries(STATE).filter(([k]) => c[k]).map(([k, l]) => `<span><b>${c[k]}</b> ${l}</span>`).join('') || '<span>No jobs yet</span>';
@@ -102,6 +108,10 @@ $('waitBtn').onclick = async () => {
   $('scanNote').textContent = r.ok ? `Opening ${r.reading} waiting pages one by one.` : r.error;
   refresh();
 };
+$('setupLink').onclick = async () => {
+  const { server } = await chrome.storage.local.get('server');
+  chrome.tabs.create({ url: (server || 'http://127.0.0.1:8765') + '/#setup' });
+};
 $('inboxBtn').onclick = async () => {
   const { server } = await chrome.storage.local.get('server');
   chrome.tabs.create({ url: (server || 'http://127.0.0.1:8765') + '/#inbox' });
@@ -114,8 +124,9 @@ $('pauseRead').onchange = async () => {
 $('saveBtn').onclick = async () => {
   try {
     const r = await api('/api/settings', { patch: readForm() });
-    S = r.settings; drawForm(); await send({ type: 'resetSettingsCache' });
-    $('saveNote').textContent = 'Saved. CV Tailor uses the same filters.';
+    S = r.settings; REV = r.rev; drawForm(); await send({ type: 'resetSettingsCache' });
+    const ev = r.reevaluated;
+    $('saveNote').textContent = 'Saved. CV Tailor uses the same filters.' + (ev ? ` Scanned jobs re-checked: ${ev.shortlisted} in inbox, ${ev.filtered} filtered.` : '');
   } catch (e) { $('saveNote').textContent = e.message; }
 };
 $('serverBtn').onclick = async () => {

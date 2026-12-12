@@ -514,7 +514,7 @@ EVIDENCE_ITEM = {"type": "object", "required": ["source", "ref", "detail"], "pro
 PROFILE_SCHEMA = {
     "type": "object",
     "required": ["headline", "years_experience", "years_calc", "summary", "target_roles", "skills", "projects",
-                 "highlights", "gaps"],
+                 "highlights", "gaps", "title_keywords", "location"],
     "properties": {
         "headline": {"type": "string"},
         "years_experience": {"type": "number", "description": "Professional years (jobs only), to one decimal"},
@@ -536,6 +536,10 @@ PROFILE_SCHEMA = {
                            "stack": {"type": "array", "items": {"type": "string"}}}}},
         "highlights": {"type": "array", "items": {"type": "string"}, "description": "Strongest real achievements"},
         "gaps": {"type": "array", "items": {"type": "string"}, "description": "Common job requirements this profile lacks"},
+        "title_keywords": {"type": "array", "items": {"type": "string"},
+                           "description": "8-20 short words/phrases found in titles of jobs this person fits, for a job-title "
+                                          "filter, e.g. 'AI', 'LLM', 'Full Stack', 'Backend', 'Data Analyst'"},
+        "location": {"type": "string", "description": "Where the candidate is based (city, country), or empty"},
     },
 }
 

@@ -34,7 +34,7 @@ load_env()
 
 from cvt import docx_edit, engine, render, scoring  # noqa: E402  (after .env is loaded)
 from cvt import scout as scoutmod  # noqa: E402
-from cvt.profile import Profile  # noqa: E402
+from cvt.profile import Profile, cv_hash  # noqa: E402
 from cvt.store import Store  # noqa: E402
 from cvt.extract import extract_text  # noqa: E402
 from cvt.jobfetch import fetch_job  # noqa: E402
@@ -104,12 +104,17 @@ def save_state(**kw):
 
 
 def cache_cv(name: str, data: bytes, text: str):
+    before = cv_hash((CACHE / "cv_text.txt").read_text(encoding="utf-8")) if (CACHE / "cv_text.txt").exists() else ""
     for old in CACHE.glob("cv_source.*"):
         old.unlink()
     ext = Path(name).suffix.lower() or ".txt"
     (CACHE / f"cv_source{ext}").write_bytes(data)
     (CACHE / "cv_text.txt").write_text(text, encoding="utf-8")
     save_state(cv={"name": name, "ext": ext, "saved": time.strftime("%Y-%m-%d %H:%M")})
+    if before != cv_hash(text) and "SCOUT" in globals():
+        # A profile summarises the CV, so with a profile the jobs are re-screened after the profile is rebuilt.
+        if not PROFILE.version():
+            SCOUT.requeue_active("CV changed")
 
 
 def cached_cv():
@@ -228,7 +233,20 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
 
 def profile_worker(jid: str, model: str):
     data = PROFILE.build(cv_text_cached(), model, DATA / "work", log=lambda m: set_job(jid, step=m))
-    set_job(jid, status="done", step="Done", result={"profile": data})
+    n = SCOUT.requeue_active("profile rebuilt")          # keep every job's fit in step with the new profile
+    set_job(jid, status="done", step="Done", result={"profile": data, "requeued": n})
+
+
+def profile_stale() -> bool:
+    d = PROFILE.data()
+    return bool(d and d.get("cv_hash") and cv_text_cached() and d["cv_hash"] != cv_hash(cv_text_cached()))
+
+
+def sync_info() -> dict:
+    st = SETTINGS.get()
+    return {"settings_rev": SETTINGS.rev(), "jobs_rev": SCOUT.jobs_rev(), "profile_version": PROFILE.version(),
+            "profile_stale": profile_stale(), "cv_saved": (load_state().get("cv") or {}).get("saved"),
+            "setup_done": st["setup"].get("done"), "setup_mode": st["setup"].get("mode")}
 
 
 def scout_job_row(r: dict, full=False) -> dict:
@@ -465,7 +483,7 @@ class Handler(BaseHTTPRequestHandler):
         p, q = url.path, parse_qs(url.query or "")
         if p == "/api/pair":            # the extension reads the token (other websites can't read this: no CORS)
             return self.send_json({"token": TOKEN, "app": "cv-tailor"})
-        if p.startswith("/api/scout/") or p in ("/api/settings", "/api/profile"):
+        if p.startswith("/api/scout/") or p in ("/api/settings", "/api/profile", "/api/sync"):
             if not self.token_ok():
                 return self.send_json({"error": "bad token"}, 401)
             return self.scout_get(p, q)
@@ -486,7 +504,7 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     last = None
             return self.send_json({"cv": cv, "last": last, "token": TOKEN, "settings": SETTINGS.get(),
-                                   "profile_version": PROFILE.version(),
+                                   "profile_version": PROFILE.version(), "sync": sync_info(), "root": str(ROOT),
                                    "engines": {"claude": bool(engine.claude_exe())}, "providers": engine.providers_status(),
                                    "pdf_engine": bool(render.soffice())})
         if p == "/api/runs":
@@ -530,10 +548,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def scout_get(self, p, q):
         if p == "/api/settings":
-            return self.send_json({"settings": SETTINGS.get(), "providers": engine.providers_status(),
+            return self.send_json({"settings": SETTINGS.get(), "rev": SETTINGS.rev(), "providers": engine.providers_status(),
                                    "claude": bool(engine.claude_exe())})
         if p == "/api/profile":
             return self.send_json({"sources": PROFILE.sources(), "profile": PROFILE.data(), "summary": PROFILE.summary_md()})
+        if p == "/api/sync":
+            return self.send_json(sync_info())
         if p == "/api/scout/status":
             st = SETTINGS.get()
             want = st["engines"].get("screen") or "groq"
@@ -543,7 +563,7 @@ class Handler(BaseHTTPRequestHandler):
                                    "screen_wanted_ok": engine.engine_ok(want),
                                    "adapter_health": STORE.kv_get("adapter_health", {}), "ext_seen": STORE.kv_get("ext_seen"),
                                    "profile_version": PROFILE.version(), "has_cv": bool(cv_text_cached()),
-                                   "last_scan": STORE.kv_get("last_scan")})
+                                   "last_scan": STORE.kv_get("last_scan"), **sync_info()})
         if p == "/api/scout/jobs":
             view = (q.get("view") or ["inbox"])[0]
             if view == "inbox":
@@ -566,7 +586,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def scout_post(self, p, body):
         if p == "/api/settings":
-            return self.send_json({"settings": SETTINGS.patch(body.get("patch") or {})})
+            old = SETTINGS.get()
+            new = SETTINGS.patch(body.get("patch") or {})
+            out = {"settings": new, "rev": SETTINGS.rev()}
+            if old["prefs"] != new["prefs"]:          # filters changed: re-check scanned jobs now (no AI cost)
+                out["reevaluated"] = SCOUT.reevaluate()
+            return self.send_json(out)
         if p == "/api/profile/sources":
             return self.send_json({"sources": PROFILE.save_sources(body)})
         if p == "/api/profile/build":
@@ -612,7 +637,7 @@ class Handler(BaseHTTPRequestHandler):
             routes = {"/api/tailor": self.start_tailor, "/api/refine": self.start_refine, "/api/kit": self.start_kit,
                       "/api/fetch-job": lambda b: self.send_json(fetch_job(b.get("url", ""))),
                       "/api/clear-cache": self.clear_cache, "/api/run-status": self.run_status,
-                      "/api/open-folder": self.open_folder}
+                      "/api/open-folder": self.open_folder, "/api/cv": self.upload_cv}
             if self.path in routes:
                 return routes[self.path](body)
             self.send_error(404)
@@ -650,6 +675,20 @@ class Handler(BaseHTTPRequestHandler):
             raise ValueError("Folder not found")
         os.startfile(str(d))  # opens Windows Explorer
         self.send_json({"ok": True})
+
+    def upload_cv(self, body):
+        """Save a CV without tailoring (setup wizard)."""
+        f = body.get("cv_file") or {}
+        if not f.get("b64"):
+            raise ValueError("Choose your CV file.")
+        name, data = f["name"], base64.b64decode(f["b64"])
+        if Path(name).suffix.lower() not in (".docx", ".pdf", ".txt", ".md"):
+            raise ValueError("Use a Word (.docx), PDF or text file.")
+        text = extract_text(name, data)
+        if len(text) < 50:
+            raise ValueError("Could not read enough text from the CV (is it a scanned image?). Upload the Word version.")
+        cache_cv(name, data, text)
+        self.send_json({"cv": load_state().get("cv"), "chars": len(text), "profile_stale": profile_stale()})
 
     def start_tailor(self, body):
         # ---- CV: new upload, pasted text, or the saved one

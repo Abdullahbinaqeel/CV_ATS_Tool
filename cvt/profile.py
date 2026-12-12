@@ -151,6 +151,7 @@ class Profile:
         data, used = engine.call_chain(engines, engine.PROFILE_SYSTEM, "\n\n".join(parts), engine.PROFILE_SCHEMA,
                                        workdir, tag="profile", timeout=600, validate=check)
         data["version"] = time.strftime("%Y%m%d-%H%M%S")
+        data["cv_hash"] = cv_hash(cv_text)
         data["engine"] = engine.engine_label(used)
         data["sources"] = {"github": src.get("github"), "portfolio": src.get("portfolio"),
                            "repos": len(repos), "portfolio_chars": len(portfolio),
@@ -158,6 +159,11 @@ class Profile:
         (self.dir / "profile.json").write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         (self.dir / "summary.md").write_text(to_markdown(data), encoding="utf-8")
         return data
+
+
+def cv_hash(text: str) -> str:
+    import hashlib
+    return hashlib.sha1(re.sub(r"\s+", " ", text or "").strip().encode("utf-8")).hexdigest()[:16]
 
 
 def to_markdown(p: dict) -> str:

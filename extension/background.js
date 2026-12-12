@@ -36,7 +36,7 @@ async function api(path, body) {
 
 let settingsCache = null, settingsAt = 0;
 async function settings() {
-  if (!settingsCache || Date.now() - settingsAt > 60000) {
+  if (!settingsCache || Date.now() - settingsAt > 15000) {     // short cache: filters edited in CV Tailor apply fast
     settingsCache = (await api('/api/settings')).settings;
     settingsAt = Date.now();
   }

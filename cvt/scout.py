@@ -20,27 +20,27 @@ from . import engine, scoring
 from .jobfetch import fetch_job
 
 DEFAULTS = {
+    # Generic defaults for a new user; the setup wizard fills these in (saved to data/settings.json).
     "prefs": {
-        "title_keywords": ["AI", "ML", "Machine Learning", "LLM", "GenAI", "Generative AI", "Agent", "Agentic", "RAG",
-                           "Full Stack", "Fullstack", "Full-Stack", "Backend", "Back-end", "Software Engineer",
-                           "Software Developer", "Python", "Node", "TypeScript", "React", "Next.js", "Applied AI",
-                           "Solutions Engineer", "Automation", "NLP", "Data Scientist"],
-        "exclude_title_words": ["Senior", "Sr", "Lead", "Principal", "Staff", "Head", "Director", "Manager", "Architect", "VP"],
-        "locations": ["Pakistan", "Lahore", "Islamabad", "Karachi", "Remote"],
+        "title_keywords": [],          # empty = any title
+        "exclude_title_words": [],     # e.g. Senior, Lead (suggested by the wizard from your years)
+        "locations": [],               # empty = anywhere
         "work_modes": ["remote", "hybrid", "onsite"],
-        "years_experience": 1.6,
+        "years_experience": 0.0,       # 0 = not set (the years rule is skipped)
         "years_slack": 1.5,
         "max_age_days": 21,
         "threshold": 70,
         "deep_min": 60,
         "blocklist_companies": [],
-        "avoid_keywords": ["security clearance", "US citizens only", "must be a US citizen"],
-        "visa_note": "Based in Pakistan. Open to remote work worldwide; needs visa sponsorship for relocation.",
+        "avoid_keywords": [],
+        "visa_note": "",
     },
     "engines": {"screen": "groq", "deep": "", "tailor": ""},
     "scan": {"max_per_scan": 40, "delay_min": 4, "delay_max": 9, "passive": True, "deep_check": True,
              "paused": False, "workers": 2},
+    "setup": {"done": False, "mode": ""},   # mode: "manual" (tailoring only) or "scout" (with the extension)
 }
+SENIOR_WORDS = ["Senior", "Sr", "Lead", "Principal", "Staff", "Head", "Director", "Manager", "Architect", "VP"]
 
 WORK_MODES = ("remote", "hybrid", "onsite")
 
@@ -50,6 +50,13 @@ WORK_MODES = ("remote", "hybrid", "onsite")
 class Settings:
     def __init__(self, path: Path):
         self.path, self.lock = path, threading.Lock()
+
+    def rev(self) -> int:
+        """Changes whenever the settings file changes (app and extension poll it to stay in sync)."""
+        try:
+            return self.path.stat().st_mtime_ns
+        except OSError:
+            return 0
 
     def get(self) -> dict:
         out = copy.deepcopy(DEFAULTS)
@@ -204,7 +211,7 @@ def rule_filter(job: dict, prefs: dict) -> str | None:
             return f"Mentions '{w}'"
     yrs = years_required(text)
     mine = float(prefs.get("years_experience") or 0)
-    if yrs is not None and yrs > mine + float(prefs.get("years_slack") or 0):
+    if mine > 0 and yrs is not None and yrs > mine + float(prefs.get("years_slack") or 0):
         return f"Asks for {yrs}+ years of experience (you have ~{mine:g})"
     age = current_age(job)
     if age is not None and prefs.get("max_age_days") and age > float(prefs["max_age_days"]):
@@ -439,6 +446,47 @@ class Scout:
             raise ValueError("Unknown action")
         self.store.event(jid, action, kw.get("reason") or "")
         self.wake.set()
+
+    def jobs_rev(self) -> str:
+        r = self.store.one("SELECT MAX(updated) u, COUNT(*) n FROM jobs")
+        return f"{r['u']}|{r['n']}" if r else ""
+
+    def reevaluate(self) -> dict:
+        """Filters changed: re-apply the rules and the threshold to scanned jobs at once, without AI.
+        Jobs that now pass the rules but were never screened go to the AI queue."""
+        prefs = self.settings.get()["prefs"]
+        thr = float(prefs.get("threshold") or 70)
+        out = {"filtered": 0, "shortlisted": 0, "low_fit": 0, "queued": 0}
+        for job in self.store.q("SELECT * FROM jobs WHERE state IN ('filtered','low_fit','shortlisted') AND text IS NOT NULL"):
+            reason = None if job.get("force") else rule_filter(job, prefs)
+            if reason:
+                upd = {"state": "filtered", "reason": reason}
+            elif job.get("screen") and job.get("fit") is not None:
+                ok = job["fit"] >= thr
+                upd = {"state": "shortlisted" if ok else "low_fit", "priority": priority(job),
+                       "reason": None if ok else f"Fit {job['fit']}% is below your {thr:g}% threshold"}
+            else:
+                upd = {"state": "queued", "reason": None}
+            if upd["state"] != job["state"] or upd.get("reason") != job.get("reason"):
+                self.store.update(job["id"], **upd)
+            out[upd["state"]] += 1
+        if out["queued"]:
+            self.wake.set()
+        return out
+
+    def requeue_active(self, why: str, limit=150) -> int:
+        """Your CV or profile changed: screen recent, still-open jobs again so their fit is current."""
+        max_age = float(self.settings.get()["prefs"].get("max_age_days") or 9999)
+        n = 0
+        for job in self.store.q("SELECT * FROM jobs WHERE state IN ('shortlisted','low_fit') ORDER BY id DESC LIMIT ?", (limit,)):
+            age = current_age(job)
+            if age is None or age <= max_age:
+                self.store.update(job["id"], state="queued", error=None)
+                self.store.event(job["id"], "requeued", why)
+                n += 1
+        if n:
+            self.wake.set()
+        return n
 
     def rescreen_all(self, states=("low_fit", "shortlisted", "filtered")):
         n = self.store.x(f"UPDATE jobs SET state='queued', error=NULL WHERE state IN ({','.join('?' * len(states))})", states)

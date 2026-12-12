@@ -7,7 +7,9 @@ from pathlib import Path
 from cvt import scout
 from cvt.store import Store
 
-PREFS = dict(scout.DEFAULTS["prefs"])
+PREFS = {**scout.DEFAULTS["prefs"], "title_keywords": ["AI", "ML", "LLM", "Backend"],
+         "exclude_title_words": scout.SENIOR_WORDS, "locations": ["Pakistan", "Remote"], "years_experience": 1.6,
+         "avoid_keywords": ["security clearance"]}
 
 
 class Canonical(unittest.TestCase):
@@ -89,6 +91,11 @@ class Rules(unittest.TestCase):
         self.assertIn("blocklist", scout.rule_filter(self.job(), p))
         self.assertIn("clearance", scout.rule_filter(self.job(text="Active security clearance required"), PREFS))
 
+    def test_generic_defaults_filter_nothing_personal(self):
+        d = scout.DEFAULTS["prefs"]
+        job = self.job(title="Senior Accountant", location="Berlin", text="Needs 8+ years of experience.")
+        self.assertIsNone(scout.rule_filter(job, d))          # a new user's defaults don't hide jobs
+
     def test_old_job(self):
         self.assertIn("Posted", scout.rule_filter(self.job(posted_days=40, seen_at=time.time()), PREFS))
 
@@ -126,6 +133,30 @@ class StoreAndIngest(unittest.TestCase):
         self.sc.page({"url": "https://pk.indeed.com/viewjob?jk=aa11", "text": "x" * 300})
         self.assertEqual(self.store.by_key("indeed:aa11")["state"], "queued")
         self.assertEqual(self.store.claim()["key"], "linkedin:123456789")
+
+    def test_reevaluate_without_ai(self):
+        sc, st = self.sc, self.store
+        a = st.insert(key="web:a", source="web", url="https://a", title="AI Engineer", company="A", location="Remote",
+                      text="Build agents. 2+ years of experience.", state="shortlisted", fit=75, screen="{}")
+        b = st.insert(key="web:b", source="web", url="https://b", title="Senior AI Engineer", company="B", location="Remote",
+                      text="Lead things.", state="filtered", reason="Title has 'Senior'")
+        sc.settings.patch({"prefs": {"threshold": 80}})
+        r = sc.reevaluate()
+        self.assertEqual(st.get(a)["state"], "low_fit")      # threshold raised -> moved out of the inbox, no AI call
+        self.assertEqual(st.get(b)["state"], "queued")       # no longer filtered -> goes to the AI queue
+        self.assertEqual((r["low_fit"], r["queued"]), (1, 1))
+        st.update(b, state="low_fit", fit=50, screen="{}")       # screened meanwhile
+        sc.settings.patch({"prefs": {"exclude_title_words": ["Senior"]}})
+        sc.reevaluate()
+        self.assertEqual(st.get(b)["state"], "filtered")      # filter added back -> filtered at once
+
+    def test_requeue_on_profile_change(self):
+        st = self.store
+        a = st.insert(key="web:c", source="web", url="https://c", title="AI", text="x", state="shortlisted", fit=90)
+        t = st.insert(key="web:d", source="web", url="https://d", title="AI", text="x", state="tailored", fit=90)
+        self.assertEqual(self.sc.requeue_active("test"), 1)
+        self.assertEqual(st.get(a)["state"], "queued")
+        self.assertEqual(st.get(t)["state"], "tailored")     # tailored / applied jobs are left alone
 
     def test_settings_patch_types(self):
         s = self.sc.settings.patch({"prefs": {"threshold": "75", "locations": "Lahore, Remote", "bogus": 1},
