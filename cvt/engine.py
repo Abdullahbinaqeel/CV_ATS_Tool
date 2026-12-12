@@ -1,4 +1,4 @@
-"""Prompts, JSON schemas and the two AI engines (Claude Code CLI, NVIDIA Nemotron)."""
+"""Prompts, JSON schemas and the AI engines (Claude Code CLI + OpenAI-compatible providers)."""
 import json
 import os
 import re
@@ -135,7 +135,8 @@ SYSTEM = """You are a senior technical recruiter and professional CV writer who 
 You tailor a candidate's CV to one job and output ONLY the JSON requested.
 
 GROUND RULE - TRUTH: never invent employers, titles, dates, degrees, certifications, numbers/metrics, tools or
-responsibilities the original CV gives no evidence of. Rephrase, reframe, reorder, condense, and surface what is
+responsibilities that neither the original CV nor the <candidate_profile> (facts from the candidate's own GitHub,
+portfolio and notes, when given) gives evidence of. Rephrase, reframe, reorder, condense, and surface what is
 already true. If a JD item has no evidence, leave it out of the CV and put it in suggestions instead.
 
 PART A - Job fit (honest; it protects the candidate's time):
@@ -179,7 +180,8 @@ MODE: EDIT THE CANDIDATE'S WORD DOCUMENT IN PLACE. Their layout and design must 
 You get the document as numbered paragraphs: {id, kind, text, segments?, locked?}.
 - Return "edits": only paragraphs you change. action "replace" (new text for paragraph id), "delete" (remove a weak
   bullet), or "insert_after" (add a new bullet after paragraph id, copying the formatting of paragraph "like",
-  normally a sibling bullet). Use insert_after rarely (at most 3) and only for content backed by the original CV.
+  normally a sibling bullet). Use insert_after rarely (at most 3) and only for content backed by the original CV or the candidate profile
+  (e.g. a relevant GitHub project the CV does not mention yet).
 - If a paragraph has "segments": N, its text has N parts separated by the character ‖ - each part has its own
   formatting (e.g. bold label ‖ normal text, or job title ‖ tab ‖ date). Your new text MUST keep exactly N parts in
   the same order and roles (bold label stays a label, a lone tab stays "\\t", dates stay dates). A bullet symbol
@@ -208,7 +210,7 @@ def today() -> str:
 
 
 def build_tailor_prompt(mode, original_text, jd_text, opts, paragraphs=None, base_text=None, instruction=None,
-                        prev_analysis=None) -> tuple:
+                        prev_analysis=None, profile_md=None) -> tuple:
     system = SYSTEM + (DOCX_RULES if mode == "docx" else TEMPLATE_RULES.format(pages=opts.get("pages") or "2 pages"))
     parts = [f"TODAY: {today()}"]
     if opts.get("notes"):
@@ -219,6 +221,10 @@ def build_tailor_prompt(mode, original_text, jd_text, opts, paragraphs=None, bas
                      + instruction + "\n</change_request>")
     parts.append("<job_description>\n" + jd_text + "\n</job_description>")
     parts.append("<original_cv>  (source of truth for facts)\n" + original_text + "\n</original_cv>")
+    if profile_md:
+        parts.append("<candidate_profile>  (more true facts about the candidate, built from their GitHub, portfolio and "
+                     "notes; each skill lists its evidence. Use it to surface relevant proven skills/projects the CV "
+                     "does not show yet)\n" + profile_md + "\n</candidate_profile>")
     if mode == "docx":
         label = "current version of the document (edit this)" if instruction or base_text else "the document to edit"
         parts.append(f"<document_paragraphs>  ({label})\n" + json.dumps(paragraphs, ensure_ascii=False, indent=0)
@@ -330,13 +336,26 @@ def providers_status() -> list:
              "key": p["key"]} for pid, p in PROVIDERS.items()]
 
 
-def _post(url, body, headers):
-    req = urllib.request.Request(url, json.dumps(body).encode("utf-8"), {"Content-Type": "application/json", **headers})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-        return r.read().decode("utf-8")
+def _post(url, body, headers, timeout=TIMEOUT, tries=3):
+    """POST JSON; waits and retries on rate limits / server errors (honours Retry-After, max 30 s per wait)."""
+    data = json.dumps(body).encode("utf-8")
+    for i in range(tries):
+        req = urllib.request.Request(url, data, {"Content-Type": "application/json", **headers})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 500, 502, 503, 504) and i < tries - 1:
+                ra = e.headers.get("Retry-After") or ""
+                wait = float(ra) if re.fullmatch(r"\d+(\.\d+)?", ra.strip()) else 5 * (i + 1)
+                if wait > 30:          # e.g. a daily quota: give up now so the caller can fall back
+                    raise
+                time.sleep(wait)
+                continue
+            raise
 
 
-def run_provider(pid, system, prompt, sch, workdir: Path, tag="api") -> dict:
+def run_provider(pid, system, prompt, sch, workdir: Path, tag="api", timeout=TIMEOUT) -> dict:
     p = PROVIDERS[pid]
     key = os.environ.get(p["key"])
     if not key:
@@ -348,21 +367,21 @@ def run_provider(pid, system, prompt, sch, workdir: Path, tag="api") -> dict:
         if p.get("native") == "anthropic":
             raw = _post(base + "/messages", {"model": model, "max_tokens": p["max_tokens"], "system": sys_full,
                                              "messages": [{"role": "user", "content": prompt}]},
-                        {"x-api-key": key, "anthropic-version": "2023-06-01"})
+                        {"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout)
             (workdir / f"{tag}_raw.txt").write_text(raw, encoding="utf-8")
             content = "".join(b.get("text", "") for b in json.loads(raw).get("content", []) if b.get("type") == "text")
             return parse_json_text(content)
-        body = {"model": model, "temperature": 0.4, "max_tokens": p["max_tokens"],
+        body = {"model": model, "temperature": 0.3, "max_tokens": p["max_tokens"],
                 "messages": [{"role": "system", "content": sys_full}, {"role": "user", "content": prompt}],
                 "response_format": {"type": "json_object"}}
         headers = {"Authorization": "Bearer " + key}
         try:
-            raw = _post(base + "/chat/completions", body, headers)
+            raw = _post(base + "/chat/completions", body, headers, timeout)
         except urllib.error.HTTPError as e:
             msg = e.read().decode("utf-8", "replace")
             if e.code == 400 and ("response_format" in msg or "json" in msg.lower()):
                 body.pop("response_format")          # provider/model without JSON mode: rely on the prompt
-                raw = _post(base + "/chat/completions", body, headers)
+                raw = _post(base + "/chat/completions", body, headers, timeout)
             else:
                 raise RuntimeError(f"{p['label']} API error {e.code}: {msg[:500]}")
     except urllib.error.HTTPError as e:
@@ -373,11 +392,158 @@ def run_provider(pid, system, prompt, sch, workdir: Path, tag="api") -> dict:
     return parse_json_text(json.loads(raw)["choices"][0]["message"].get("content") or "")
 
 
-def call(system, prompt, sch, model: str, workdir: Path, tag="tailor") -> dict:
+def call(system, prompt, sch, model: str, workdir: Path, tag="tailor", timeout=TIMEOUT) -> dict:
     """model: '', 'opus', 'sonnet', 'haiku' (Claude Code CLI) or a provider id from PROVIDERS."""
     if model in PROVIDERS:
-        return run_provider(model, system, prompt, sch, workdir, tag=f"{tag}_{model}")
+        return run_provider(model, system, prompt, sch, workdir, tag=f"{tag}_{model}", timeout=timeout)
     return run_claude(system, prompt, sch, model or None, workdir, tag=tag + "_claude")
+
+
+CLAUDE_MODELS = ("", "opus", "sonnet", "haiku")
+_COOLDOWN = {}          # engine -> time until which it is skipped (rate limit / quota hit)
+
+
+def engine_ok(model: str) -> bool:
+    if model in PROVIDERS:
+        return bool(os.environ.get(PROVIDERS[model]["key"]))
+    return model in CLAUDE_MODELS and bool(claude_exe())
+
+
+def chain(first: str, extra=("nemotron", "groq", "gemini", "openai", "anthropic", "openrouter", "mistral", "deepseek",
+                              "together", "xai", "haiku")) -> list:
+    """The chosen engine first, then every other usable engine as a fallback."""
+    out = []
+    for m in [first, *extra]:
+        if m not in out and engine_ok(m):
+            out.append(m)
+    return out
+
+
+def call_chain(engines: list, system, prompt, sch, workdir: Path, tag="screen", timeout=180, validate=None):
+    """Try engines in order; skip ones cooling down after a rate limit. Returns (data, engine_used)."""
+    errors = []
+    for m in engines:
+        if _COOLDOWN.get(m, 0) > time.time():
+            errors.append(f"{m}: cooling down after a rate limit")
+            continue
+        for attempt in range(2):          # one repair retry for bad / incomplete JSON
+            try:
+                data = call(system, prompt, sch, m, workdir, tag=tag, timeout=timeout)
+                if validate:
+                    validate(data)
+                return data, m
+            except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
+                err = f"{m}: bad answer ({e})"
+                if attempt == 0:
+                    continue
+            except Exception as e:
+                err = f"{m}: {e}"
+                if "429" in str(e) or "rate" in str(e).lower() or "quota" in str(e).lower():
+                    _COOLDOWN[m] = time.time() + 600
+            errors.append(err[:300])
+            break
+    raise RuntimeError("All AI engines failed. " + " | ".join(errors) if errors else "No AI engine is available.")
+
+
+# --------------------------------------------------------------------------- job screening + profile
+
+REQ_ITEM = ANALYSIS_PROPS["requirements"]["items"]
+
+SCREEN_SCHEMA = {
+    "type": "object",
+    "required": ["job_title", "company", "location", "work_mode", "seniority", "years_required", "summary",
+                 "requirements", "red_flags"],
+    "properties": {
+        "job_title": {"type": "string"},
+        "company": {"type": "string", "description": "Empty string if not named"},
+        "location": {"type": "string"},
+        "work_mode": {"type": "string", "enum": ["remote", "hybrid", "onsite", "unknown"]},
+        "seniority": {"type": "string", "enum": ["intern", "junior", "mid", "senior", "lead", "unknown"]},
+        "years_required": {"type": "number", "description": "Minimum years of professional experience asked for; 0 if not stated"},
+        "summary": {"type": "string", "description": "1-2 plain sentences to the candidate ('you') on the fit"},
+        "requirements": {"type": "array", "description": "5-15 distinct requirements, judged against the candidate profile",
+                         "items": REQ_ITEM},
+        "red_flags": {"type": "array", "items": {
+            "type": "object", "required": ["severity", "text"],
+            "properties": {"severity": {"type": "string", "enum": ["critical", "warning"]},
+                           "text": {"type": "string", "description": "Job asks X, you have Y"}}}},
+    },
+}
+
+SCREEN_SYSTEM = """You screen job postings for ONE real candidate so they only spend time on jobs they can get.
+Output ONLY the JSON requested. Be strict and honest: an inflated fit wastes the candidate's applications.
+- requirements: 5-15 distinct requirements from the posting. kind = required or preferred (as the posting says;
+  "must", "required", "X+ years" = required; "nice to have", "bonus", "preferred" = preferred).
+- status: met / partial / unmet, judged ONLY against the candidate profile and its evidence. Never assume a skill
+  the profile does not show. A skill shown only in personal/academic projects is "partial" when the job asks for
+  professional experience with it. Years of experience: compare with the candidate's real professional years.
+- red_flags: "critical" when a required item is clearly unmet (years, degree, clearance, location / visa / onsite,
+  language); "warning" for preferred or unclear ones. Write each as "Job asks X; you have Y".
+- summary and red flags speak to the candidate as "you"."""
+
+
+def build_screen_prompt(job: dict, candidate: str, prefs: dict, full_cv: str | None = None) -> tuple:
+    pref_lines = [f"Locations the candidate accepts: {', '.join(prefs.get('locations') or []) or 'any'}",
+                  f"Work modes accepted: {', '.join(prefs.get('work_modes') or []) or 'any'}"]
+    if prefs.get("visa_note"):
+        pref_lines.append("Work authorization / visa: " + prefs["visa_note"])
+    parts = [f"TODAY: {today()}", "\n".join(pref_lines), "<candidate_profile>\n" + candidate + "\n</candidate_profile>"]
+    if full_cv:
+        parts.append("<candidate_cv>\n" + full_cv + "\n</candidate_cv>")
+    head = "\n".join(f"{k}: {job[k]}" for k in ("title", "company", "location") if job.get(k))
+    parts.append("<job_posting>\n" + head + "\n\n" + (job.get("text") or "")[:9000] + "\n</job_posting>")
+    parts.append("Return the JSON now.")
+    return SCREEN_SYSTEM, "\n\n".join(parts)
+
+
+def validate_screen(d: dict):
+    reqs = d.get("requirements")
+    if not isinstance(reqs, list) or not reqs:
+        raise ValueError("no requirements")
+    for r in reqs:
+        if r.get("status") not in ("met", "partial", "unmet") or r.get("kind") not in ("required", "preferred"):
+            raise ValueError("bad requirement item")
+    d.setdefault("red_flags", [])
+
+
+EVIDENCE_ITEM = {"type": "object", "required": ["source", "ref", "detail"], "properties": {
+    "source": {"type": "string", "enum": ["cv", "github", "portfolio", "linkedin", "notes"]},
+    "ref": {"type": "string", "description": "Repo name, page, CV role or note the proof comes from"},
+    "detail": {"type": "string", "description": "What exactly shows the skill (short)"}}}
+
+PROFILE_SCHEMA = {
+    "type": "object",
+    "required": ["headline", "years_experience", "years_calc", "summary", "target_roles", "skills", "projects",
+                 "highlights", "gaps"],
+    "properties": {
+        "headline": {"type": "string"},
+        "years_experience": {"type": "number", "description": "Professional years (jobs only), to one decimal"},
+        "years_calc": {"type": "string", "description": "The short calculation from CV dates"},
+        "summary": {"type": "string", "description": "3-4 sentences: who the candidate is professionally"},
+        "target_roles": {"type": "array", "items": {"type": "string"}, "description": "Job titles this background honestly fits"},
+        "skills": {"type": "array", "description": "Every real skill/tool with its proof", "items": {
+            "type": "object", "required": ["skill", "category", "level", "evidence"],
+            "properties": {"skill": {"type": "string"},
+                           "category": {"type": "string", "enum": ["language", "framework", "ai_ml", "data", "cloud_devops",
+                                                                    "tool", "domain", "soft"]},
+                           "level": {"type": "string", "enum": ["professional", "project", "familiar"],
+                                     "description": "professional = used in a job; project = personal/academic projects only"},
+                           "evidence": {"type": "array", "items": EVIDENCE_ITEM}}}},
+        "projects": {"type": "array", "items": {
+            "type": "object", "required": ["name", "source", "url", "what", "stack"],
+            "properties": {"name": {"type": "string"}, "source": {"type": "string"}, "url": {"type": "string"},
+                           "what": {"type": "string", "description": "One sentence: what it does and any real result"},
+                           "stack": {"type": "array", "items": {"type": "string"}}}}},
+        "highlights": {"type": "array", "items": {"type": "string"}, "description": "Strongest real achievements"},
+        "gaps": {"type": "array", "items": {"type": "string"}, "description": "Common job requirements this profile lacks"},
+    },
+}
+
+PROFILE_SYSTEM = """You build a factual knowledge profile of a job seeker from their CV, GitHub, portfolio and notes.
+Output ONLY the JSON requested. Every skill must have at least one piece of evidence from the sources given; never
+add a skill, number or employer that the sources do not show. Mark the level honestly: "professional" only if used
+in a paid role on the CV; "project" if only in repos/portfolio/academic work. Skip trivial repos (coursework
+boilerplate, forks, empty READMEs) unless they prove a skill. Merge duplicates (e.g. "Postgres" and "PostgreSQL")."""
 
 
 def engine_label(model: str) -> str:

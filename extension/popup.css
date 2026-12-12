@@ -1,0 +1,30 @@
+:root { --bg:#05070a; --card:#0c1016; --ink:#e8ebf0; --mute:#8d97a8; --line:#262e3a; --acc:#3d63a3; --acc2:#4a72b8;
+        --green:#5fd08f; --red:#f2868f; --amber:#f0c060; --soft:#171d27; }
+* { box-sizing:border-box; }
+body { width:380px; margin:0; padding:12px 14px 14px; background:var(--bg); color:var(--ink); font:13px 'Segoe UI', system-ui, sans-serif; }
+header { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+header img { width:30px; height:30px; }
+header b { display:block; font-size:15px; } header small { color:var(--mute); }
+.dot { margin-left:auto; width:10px; height:10px; border-radius:50%; background:#555; }
+.dot.on { background:var(--green); } .dot.off { background:var(--red); }
+button { font:inherit; border:0; border-radius:8px; padding:9px 12px; cursor:pointer; font-weight:600; color:var(--ink); }
+button:disabled { opacity:.55; cursor:wait; }
+.primary { background:var(--acc); color:#fff; width:100%; font-size:14px; padding:11px; }
+.primary:hover { background:var(--acc2); }
+.ghost { background:var(--soft); border:1px solid var(--line); }
+.row { display:flex; gap:8px; margin-top:8px; } .row > * { flex:1; }
+.note { color:var(--mute); font-size:12px; margin-top:6px; line-height:1.45; }
+.box { border-radius:8px; padding:8px 10px; margin-top:8px; line-height:1.45; background:var(--card); border:1px solid var(--line); font-size:12px; }
+.box.warn { border-color:#4d3c19; background:#211a0b; color:var(--amber); }
+.stat { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.stat span { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:5px 8px; font-size:12px; }
+.stat b { font-size:14px; }
+.chk { display:flex; gap:6px; align-items:center; color:var(--mute); font-size:12px; cursor:pointer; }
+details { margin-top:12px; border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:var(--card); }
+summary { cursor:pointer; font-weight:600; } summary small { color:var(--mute); font-weight:400; }
+.lbl { display:block; font-weight:600; font-size:12px; margin:10px 0 4px; }
+input[type=text], select { width:100%; background:#080b10; color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:7px 8px; font:inherit; font-size:12px; }
+.modes label { margin-right:10px; color:var(--mute); font-size:12px; }
+.hidden { display:none !important; }
+details .primary { margin-top:12px; }
+details .ghost { margin-top:8px; width:100%; }

@@ -90,6 +90,7 @@ def fetch_job(url: str) -> dict:
         raise ValueError("Paste a full job link starting with https://")
     host = u.netloc.lower()
     try:
+        posted = applicants = ""
         if "linkedin.com" in host:
             m = re.search(r"currentJobId=(\d+)", url) or re.search(r"/jobs/view/(?:[^/?#]*?-)?(\d{6,})", url) \
                 or re.search(r"(\d{8,})", u.path)
@@ -103,6 +104,8 @@ def fetch_job(url: str) -> dict:
             criteria = re.findall(r'(?is)description__job-criteria-subheader[^>]*>(.*?)</h3>.*?'
                                   r'description__job-criteria-text[^>]*>(.*?)</span>', page)
             extra = [f"{html_to_text(a)}: {html_to_text(b)}" for a, b in criteria]
+            posted = _first(re.search(r'(?is)posted-time-ago__text[^>]*>(.*?)</span>', page))
+            applicants = _first(re.search(r'(?is)num-applicants__caption[^>]*>(.*?)</(?:span|figcaption)>', page))
             source = "LinkedIn"
         else:
             page = http_get(url)
@@ -113,6 +116,7 @@ def fetch_job(url: str) -> dict:
                 company = org.get("name", "") if isinstance(org, dict) else str(org)
                 location = _ld_location(job)
                 desc = html_to_text(str(job.get("description") or ""))
+                posted = str(job.get("datePosted") or "")
                 extra = []
                 for key, lbl in (("employmentType", "Employment type"), ("experienceRequirements", "Experience"),
                                  ("educationRequirements", "Education"), ("qualifications", "Qualifications"),
@@ -124,7 +128,7 @@ def fetch_job(url: str) -> dict:
             else:
                 title = _first(re.search(r'(?is)<meta[^>]+property="og:title"[^>]+content="([^"]*)"', page)) \
                     or _first(re.search(r"(?is)<title>(.*?)</title>", page))
-                company, location, extra = "", "", []
+                company, location, extra, posted = "", "", [], ""
                 main = re.search(r"(?is)<main\b.*?</main>", page) or re.search(r"(?is)<body\b.*?</body>", page)
                 desc = html_to_text(main.group(0) if main else page)
             source = host.removeprefix("www.")
@@ -139,4 +143,8 @@ def fetch_job(url: str) -> dict:
     head = [x for x in (f"Job title: {title}" if title else "", f"Company: {company}" if company else "",
                         f"Location: {location}" if location else "") if x]
     text = "\n".join(head + extra) + "\n\n" + desc
-    return {"title": title, "company": company, "location": location, "source": source, "url": url, "text": text.strip()}
+    out = {"title": title, "company": company, "location": location, "source": source, "url": url, "text": text.strip(),
+           "posted_label": posted}
+    if "linkedin.com" in host:
+        out["applicants_label"] = applicants
+    return out

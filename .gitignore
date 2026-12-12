@@ -3,3 +3,5 @@ runs/
 cache/
 applications/
 __pycache__/
+data/
+profile/

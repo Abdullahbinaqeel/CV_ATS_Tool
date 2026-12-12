@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="">
+    <div><b>CV Tailor</b><small>Job Scout</small></div>
+    <span id="dot" class="dot" title="Server status"></span>
+  </header>
+
+  <div id="offline" class="box warn hidden">CV Tailor is not running. Double-click <b>start.bat</b> in the cv-tailor folder, then reopen this.</div>
+
+  <section id="main">
+    <button id="scanBtn" class="primary">Scan this page</button>
+    <div class="note" id="scanNote">Open a job search page on LinkedIn, Indeed or Rozee.pk, or any job posting.</div>
+    <div class="row">
+      <button id="waitBtn" class="ghost">Read waiting pages <span id="waitN"></span></button>
+      <button id="inboxBtn" class="ghost">Open inbox</button>
+    </div>
+    <div id="prog" class="box hidden"></div>
+
+    <div class="stat" id="counts"></div>
+    <div id="warn"></div>
+
+    <div class="row">
+      <label class="chk"><input type="checkbox" id="pauseScreen"> Pause screening</label>
+      <label class="chk"><input type="checkbox" id="pauseRead"> Pause page reading</label>
+    </div>
+
+    <details id="filters">
+      <summary>Filters &amp; AI engines <small>(shared with CV Tailor)</small></summary>
+      <div id="form"></div>
+      <button id="saveBtn" class="primary">Save</button>
+      <div class="note" id="saveNote"></div>
+    </details>
+
+    <details>
+      <summary>Connection</summary>
+      <label class="lbl">CV Tailor address</label>
+      <input type="text" id="server" placeholder="http://127.0.0.1:8765">
+      <button id="serverBtn" class="ghost">Save &amp; reconnect</button>
+      <div class="note">The extension only talks to CV Tailor on your own computer. It never clicks Apply or fills forms.</div>
+    </details>
+  </section>
+  <script src="popup.js"></script>
+</body>
+</html>

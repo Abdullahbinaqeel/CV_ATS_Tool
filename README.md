@@ -24,3 +24,34 @@ Needs: Python 3.10+, `pip install -r requirements.txt`, LibreOffice or Microsoft
 - **Models**: Claude (default, Opus, Sonnet, Haiku) through Claude Code, or any provider you have a key for: NVIDIA Nemotron, OpenAI, Google Gemini, Groq, Anthropic API, OpenRouter, Mistral, DeepSeek, Together AI, xAI Grok. Put keys in `.env` (see `.env.example`); `*_MODEL` lines pick a different model.
 
 Private files (git-ignored): `.env` (API key), `cache/` (saved CV), `runs/` (working files, all versions), `applications/` (your applications).
+
+## Job Scout (Chrome extension + job inbox)
+
+Finds jobs that fit you, so you only tailor and apply where you have a real chance.
+
+1. **Build your profile**: open **Job search** and enter your GitHub username, portfolio URL, LinkedIn text and any
+   extra true facts, then press *Build / refresh my profile*. The AI makes a skill evidence map where every skill
+   links to its proof. Screening uses it, and tailoring may add proven skills/projects your CV doesn't show yet.
+2. **Set your filters** on the same page (or in the extension popup; both use one settings file).
+3. **Install the extension**: open `chrome://extensions`, turn on *Developer mode*, click *Load unpacked*, and pick
+   the `extension` folder. Pin it.
+4. **Scan**: open a job search on LinkedIn, Indeed or Rozee.pk and press *Scan this page*. The extension reads the
+   job cards. CV Tailor fetches LinkedIn jobs itself; for other sites the extension opens the pages one at a time in
+   background tabs (slowly, capped per scan). With *passive mode* on, any job you open is sent too.
+5. **Inbox**: in CV Tailor, switch the left panel to **Job inbox**. Jobs with fit ≥ your threshold are listed,
+   best first. Pick one, press *Tailor CV*, then *Open job posting ↗* and apply.
+
+How a job is screened:
+
+| Stage | What | Cost |
+|---|---|---|
+| 1. Rules | duplicate check, title keywords, excluded seniority words, years asked vs yours, age, location / work mode, blocklist | free |
+| 2. Screen | fast AI (Groq by default) judges each requirement against your profile; fit is computed by code | ~5 s |
+| 3. Deep check | jobs with fit ≥ 60% are checked again with Claude and your full CV | ~30-60 s |
+
+Every filtered job keeps its reason (see *All scanned jobs*); press *Screen anyway* to override. If an engine has no
+key, hits a rate limit or fails, the next one is used. The extension only reads pages: it never clicks Apply or
+fills forms. It talks only to CV Tailor on your PC, using a token that CV Tailor creates on first run.
+
+Data lives in `data/` (scout.db, settings.json, token) and `profile/`, both git-ignored.
+Tests: `python -m unittest discover -s tests -v`

@@ -157,6 +157,30 @@
   .counts div { background:var(--soft); border-radius:10px; padding:10px 14px; min-width:110px; }
   .counts b { font-size:22px; display:block; } .counts span { font-size:12px; color:var(--mute); }
   .hidden { display:none !important; }
+  .seg.wide { display:flex; margin:0 0 14px; } .seg.wide button { flex:1; padding:8px 10px; font-size:13px; }
+  .jobl { display:flex; flex-direction:column; gap:8px; max-height:calc(100vh - 330px); overflow:auto; padding-right:2px; }
+  .jc { border:1px solid var(--outline); border-radius:10px; padding:10px 12px; cursor:pointer; background:var(--card); }
+  .jc:hover { background:var(--soft); } .jc.on { border-color:var(--acc2) !important; box-shadow:0 0 0 1px var(--acc2) inset; background:var(--tint); }
+  .jc .jt { font-weight:700; font-size:14px; line-height:1.3; } .jc .jm { font-size:12px; color:var(--mute); margin-top:2px; }
+  .jc .jr { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:6px; }
+  .fitb { font-weight:800; font-size:13px; padding:2px 8px; border-radius:20px; }
+  .fit-strong { background:var(--greenbg); color:var(--green); } .fit-good { background:var(--bluebg); color:var(--blue); }
+  .fit-partial { background:var(--amberbg); color:var(--amber); } .fit-weak, .fit-unknown { background:var(--redbg); color:var(--red); }
+  .jd { margin-top:10px; border-top:1px solid var(--line); padding-top:10px; font-size:13px; line-height:1.45; cursor:default; }
+  .jd .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .jd .acts a, .jd .acts button { font-size:12px; padding:7px 10px; }
+  .mini { font-size:12px; margin:6px 0 0; padding-left:16px; } .mini li { margin:3px 0; }
+  .flagline { font-size:12px; padding:5px 8px; border-radius:6px; margin-top:4px; }
+  .flagline.critical { background:var(--critbg); color:var(--red); } .flagline.warning { background:var(--warnbg); color:var(--amber); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:4px 18px; }
+  .grid2 .full { grid-column:1 / -1; }
+  .stat { display:flex; gap:8px; flex-wrap:wrap; }
+  .stat span { background:var(--soft); border-radius:8px; padding:6px 10px; font-size:12px; } .stat b { font-size:15px; }
+  .toprow { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .toprow h2 { margin:0; } .toprow .sp { margin-left:auto; }
+  .small { padding:6px 10px !important; font-size:12px !important; }
+  #viewScout { grid-template-columns:1fr 1fr; } #viewScout .full { grid-column:1 / -1; }
+  @media (max-width:1100px) { #viewScout { grid-template-columns:1fr; } .grid2 { grid-template-columns:1fr; } }
   @media (max-width:1100px) { main { grid-template-columns:1fr; } .frames.two { grid-template-columns:1fr; } .scores { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -165,7 +189,7 @@
   <button class="iconbtn" id="sideBtn" title="Show / hide the input panel"></button>
   <img src="/static/logo.svg" alt="">
   <h1>CV Tailor</h1><span class="sub">Tailor your CV to any job. Keeps your formatting, stays honest.</span>
-  <nav><button class="on" data-view="tailor">Tailor</button><button data-view="apps">My applications <span id="appCount"></span></button></nav>
+  <nav><button class="on" data-view="tailor">Tailor</button><button data-view="scout">Job search</button><button data-view="apps">My applications <span id="appCount"></span></button></nav>
   <div class="palwrap" id="palWrap">
     <button class="iconbtn" id="palBtn" title="Border colour (dark mode)"></button>
     <div class="palette hidden" id="palette"><div class="pt">Box border colour</div><div class="swatches" id="swatches"></div></div>
@@ -175,6 +199,15 @@
 
 <main id="viewTailor">
   <section id="sidebar">
+    <div class="seg wide" id="sideSeg"><button data-s="inbox">Job inbox <span id="inboxCount"></span></button><button data-s="manual" class="on">Manual</button></div>
+    <div class="card" id="inboxPane">
+      <div class="toprow"><h2>Jobs that fit you</h2><span class="sp"></span>
+        <label class="note" style="margin:0"><input type="checkbox" id="hideApplied" checked> Hide applied</label>
+        <button class="link" id="inboxRefresh">Refresh</button></div>
+      <div class="note" id="inboxInfo" style="margin:0 0 8px"></div>
+      <div class="jobl" id="inboxList"></div>
+    </div>
+    <div id="manualPane">
     <div class="card">
       <h2>1 · Your CV</h2>
       <div class="saved hidden" id="savedCv"><div>Saved CV: <b id="savedName"></b><br><small id="savedMeta"></small></div><button class="link" id="forgetCv">Forget</button></div>
@@ -205,7 +238,8 @@
       <input type="file" id="jdFile" accept=".pdf,.docx,.txt,.md" hidden>
       <div class="note" id="jdFileName"></div>
     </div>
-    <div class="card">
+    </div>
+    <div class="card" id="optionsCard">
       <h2>3 · Options</h2>
       <label class="lbl" style="margin-top:0">AI model</label>
       <select id="model">
@@ -220,6 +254,7 @@
       <div class="note" id="modelNote"></div>
       <div id="lengthBox"><label class="lbl">Length (template only)</label>
         <select id="pages"><option value="1 page">1 page</option><option value="2 pages" selected>2 pages</option><option value="the same as the original">Same as original</option></select></div>
+      <label class="radio" style="margin-top:10px"><input type="checkbox" id="useProfile" checked><span>Use my profile knowledge <small id="profileNote">GitHub, portfolio and notes: proven skills the CV doesn't show yet can be added.</small></span></label>
       <label class="lbl">Extra instructions (optional)</label>
       <textarea id="notes" rows="2" placeholder="e.g. Emphasise leadership. I'm open to relocating."></textarea>
       <button class="primary" id="go">Tailor my CV</button>
@@ -238,6 +273,7 @@
       <div class="card">
         <div class="topbar">
           <div><div class="role" id="role"></div><div class="meta" id="runMeta"></div></div>
+          <a class="dl" id="postingLink" target="_blank" rel="noopener" style="margin-left:auto">Open job posting ↗</a>
           <select id="status" title="Application status">
             <option value="not_applied">Not applied yet</option><option value="applied">Applied</option>
             <option value="interview">Interview</option><option value="offer">Offer</option><option value="rejected">Rejected</option>
@@ -332,6 +368,50 @@
   </section>
 </main>
 
+<main id="viewScout" class="hidden">
+  <div class="card full">
+    <div class="toprow"><h2>Job search</h2><span class="note" style="margin:0" id="scoutLine"></span><span class="sp"></span>
+      <button class="ghost small" id="pauseBtn">Pause</button>
+      <button class="ghost small" id="rescreenAll" title="Run the filters and screening again on every job (after changing filters or your profile)">Re-screen all</button></div>
+    <div class="stat" id="scoutCounts"></div>
+    <div id="scoutWarn"></div>
+    <label class="lbl">Add job links by hand (one or many, any site)</label>
+    <div class="refine" style="margin-top:0"><textarea id="bulkLinks" rows="2" placeholder="Paste LinkedIn / Indeed / Rozee / any job links, one per line"></textarea><button class="ghost" id="bulkBtn">Add</button></div>
+    <div class="note" id="bulkNote"></div>
+  </div>
+
+  <div class="card">
+    <div class="toprow"><h2>Filters</h2><span class="note" style="margin:0">Shared with the Chrome extension</span></div>
+    <div class="grid2" id="prefForm"></div>
+    <h3>AI engines</h3>
+    <div class="grid2" id="engForm"></div>
+    <button class="primary" id="saveSettings" style="margin-top:12px">Save filters</button>
+    <div class="note" id="settingsNote"></div>
+  </div>
+
+  <div class="card">
+    <div class="toprow"><h2>Your profile (AI knowledge)</h2><span class="sp"></span><span class="note" style="margin:0" id="profVer"></span></div>
+    <div class="note" style="margin:0 0 6px">Your saved CV plus these sources become a skill evidence map. Screening uses it to judge fit, and tailoring may add proven skills/projects your CV doesn't show yet.</div>
+    <label class="lbl">GitHub username</label><input type="text" id="pGithub" placeholder="abdullahbinaqeel">
+    <label class="lbl">Portfolio website</label><input type="text" id="pPortfolio" placeholder="https://...">
+    <label class="lbl">LinkedIn profile text <small class="note">(LinkedIn blocks automatic reading: open your profile, select all, paste)</small></label>
+    <textarea id="pLinkedin" rows="3" placeholder="Paste your LinkedIn About / Experience / Skills text"></textarea>
+    <label class="lbl">Extra true facts not in your CV</label>
+    <textarea id="pNotes" rows="3" placeholder="e.g. Freelance: built a Shopify app for 3 clients (2024). AWS Cloud Practitioner (2025)."></textarea>
+    <button class="primary" id="buildProfile">Build / refresh my profile</button>
+    <div class="note" id="profStep"></div>
+    <div id="profView"></div>
+  </div>
+
+  <div class="card full">
+    <div class="toprow"><h2>All scanned jobs</h2><span class="sp"></span>
+      <select id="stateFilter" style="width:auto"><option value="">All states</option></select>
+      <button class="link" id="allRefresh">Refresh</button></div>
+    <table><thead><tr><th>Seen</th><th>Job</th><th>Company</th><th>State</th><th>Fit</th><th>Priority</th><th></th></tr></thead><tbody id="allJobs"></tbody></table>
+    <div class="note" id="allEmpty"></div>
+  </div>
+</main>
+
 <main id="viewApps" class="hidden" style="grid-template-columns:1fr">
   <div class="card">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px"><h2 style="margin:0">My applications</h2>
@@ -361,8 +441,15 @@ const STATUS = { not_applied:'Not applied', applied:'Applied', interview:'Interv
 function readB64(file) {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
 }
+let TOKEN = '', SETTINGS = null, ST = null;
+async function api(url) {
+  const r = await fetch(url, { headers:{ 'X-CVT-Token': TOKEN } });
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error || 'Request failed');
+  return j;
+}
 async function post(url, body) {
-  const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json', 'X-CVT-Token': TOKEN}, body: JSON.stringify(body) });
   const j = await r.json();
   if (!r.ok || j.error) throw new Error(j.error || 'Request failed');
   return j;
@@ -374,7 +461,9 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
   $('viewTailor').classList.toggle('hidden', b.dataset.view !== 'tailor');
   $('viewApps').classList.toggle('hidden', b.dataset.view !== 'apps');
+  $('viewScout').classList.toggle('hidden', b.dataset.view !== 'scout');
   if (b.dataset.view === 'apps') loadApps();
+  if (b.dataset.view === 'scout') loadScout();
 });
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
@@ -432,7 +521,9 @@ $('jdUrl').addEventListener('paste', () => setTimeout(() => { showErr(''); $('jd
 async function loadState(renderLast) {
   try {
     const st = await (await fetch('/api/state')).json();
+    TOKEN = st.token; SETTINGS = st.settings; ST = st;
     savedCv = st.cv;
+    $('profileNote').textContent = st.profile_version ? `Profile from ${fmtVer(st.profile_version)}: proven GitHub/portfolio skills can be added.` : 'No profile yet: build it on the Job search page.';
     $('savedCv').classList.toggle('hidden', !savedCv);
     if (savedCv) {
       $('savedName').textContent = savedCv.name;
@@ -451,6 +542,7 @@ async function loadState(renderLast) {
     }
     updateFormatUi();
     refreshCount();
+    loadInbox();
   } catch (e) { console.log(e); }
 }
 $('forgetCv').onclick = async () => {
@@ -472,10 +564,11 @@ function buildModels(st) {
     off.map(p => `<option value="${p.id}" disabled>${esc(p.label)} (add ${esc(p.key)} to .env)</option>`).join('');
   if (!st.engines.claude) $('ogClaude').querySelectorAll('option').forEach(o => { o.disabled = true; o.textContent += ' (claude CLI not found)'; });
   const usable = [...$('model').options].filter(o => !o.disabled).map(o => o.value);
-  $('model').value = usable.includes(saved) ? saved : (usable[0] ?? '');
+  const want = st.settings ? st.settings.engines.tailor : saved;
+  $('model').value = usable.includes(want) ? want : usable.includes(saved) ? saved : (usable[0] ?? '');
   $('modelNote').textContent = on.length ? '' : 'Tip: add API keys (OpenAI, Gemini, Groq, ...) to the .env file to use other providers.';
 }
-$('model').onchange = () => localStorage.setItem('cvt-model', $('model').value);
+$('model').onchange = () => { localStorage.setItem('cvt-model', $('model').value); post('/api/settings', { patch:{ engines:{ tailor:$('model').value } } }).then(r => { SETTINGS = r.settings; if (ST) ST.settings = SETTINGS; }).catch(() => {}); };
 
 // ---------- jobs
 let timer = null;
@@ -505,6 +598,11 @@ function restoreAfterError(e) {
 
 $('go').onclick = async () => {
   showErr('');
+  if (sideMode === 'inbox') {
+    if (!selJob) return showErr('Pick a job from the inbox first.');
+    if (!savedCv) return showErr('Upload your CV first (Manual tab). It is saved for next time.');
+    $('jdText').value = selJob.text || ''; $('jdUrl').value = selJob.url || '';
+  }
   const cvText = $('cvText').value.trim();
   if (!cvFile && !cvText && !savedCv) return showErr('Upload your CV first.');
   const url = $('jdUrl').value.trim();
@@ -514,7 +612,8 @@ $('go').onclick = async () => {
   const body = { cv_text: cvText, jd_text: jdText, jd_url: url,
     base: document.querySelector('input[name=base]:checked').value,
     pdf_mode: document.querySelector('input[name=pdfmode]:checked').value,
-    options: { model: $('model').value, pages: $('pages').value, notes: $('notes').value } };
+    options: { model: $('model').value, pages: $('pages').value, notes: $('notes').value, use_profile: $('useProfile').checked } };
+  if (sideMode === 'inbox' && selJob) body.scout_id = selJob.id;
   try {
     if (cvFile) body.cv_file = { name: cvFile.name, b64: await readB64(cvFile) };
     if (jdFile) body.jd_file = { name: jdFile.name, b64: await readB64(jdFile) };
@@ -523,6 +622,7 @@ $('go').onclick = async () => {
     render(await poll(job_id), 'ov');
     cvFile = null; $('cvText').value = ''; $('cvDrop').classList.remove('has');
     loadState(false);
+    if (body.scout_id) { selJob = await api('/api/scout/job/' + body.scout_id).catch(() => selJob); loadInbox(); }
   } catch (e) { restoreAfterError(e); }
   finally { busy(false); }
 };
@@ -556,7 +656,7 @@ $('kitBtn').onclick = async () => {
 $('status').onchange = async () => {
   if (!current) return;
   await post('/api/run-status', current.folder ? { folder: current.folder, status: $('status').value } : { run_id: current.run_id, status: $('status').value });
-  current.status = $('status').value; refreshCount();
+  current.status = $('status').value; refreshCount(); loadInbox();
 };
 
 // ---------- rendering
@@ -579,6 +679,8 @@ function render(res, tab) {
   $('role').textContent = [d.job_title, d.company].filter(Boolean).join(' · ') || 'Tailored CV';
   $('runMeta').textContent = `Version ${res.version} · ${res.updated} · ${d.engine || ''} · ${res.mode === 'docx' ? (res.converted ? 'converted from PDF' : 'your Word formatting') : 'clean ATS template'}`;
   $('status').value = res.status || 'not_applied';
+  $('postingLink').classList.toggle('hidden', !/^https?:/.test(res.jd_url || ''));
+  if (res.jd_url) $('postingLink').href = res.jd_url;
 
   // scores
   $('sBefore').textContent = sc.match_before + '%'; $('sAfter').textContent = sc.match_after + '%';
@@ -752,6 +854,239 @@ document.addEventListener('click', e => { if (!e.target.closest('#palWrap')) $('
 setOutline(localStorage.getItem('cvt-outline') || OUTLINES[0][1]);
 $('themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 setTheme(document.documentElement.dataset.theme || 'light');
+
+// ---------- Job inbox (left panel)
+let sideMode = localStorage.getItem('cvt-side') || 'manual', selJob = null, inboxJobs = [];
+const fmtVer = v => v ? v.replace(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2}).*/, '$1-$2-$3 $4:$5') : '';
+const fitCls = f => f == null ? 'unknown' : f >= 80 ? 'strong' : f >= 65 ? 'good' : f >= 45 ? 'partial' : 'weak';
+const ageTxt = d => d == null ? '' : d < 1 ? 'today' : d < 2 ? '1 day ago' : Math.round(d) + ' days ago';
+function setSide(m) {
+  sideMode = m; localStorage.setItem('cvt-side', m);
+  document.querySelectorAll('#sideSeg button').forEach(b => b.classList.toggle('on', b.dataset.s === m));
+  $('inboxPane').classList.toggle('hidden', m !== 'inbox'); $('manualPane').classList.toggle('hidden', m !== 'manual');
+  $('go').textContent = m === 'inbox' ? 'Tailor CV for this job' : 'Tailor my CV';
+  if (m === 'inbox') loadInbox();
+}
+document.querySelectorAll('#sideSeg button').forEach(b => b.onclick = () => setSide(b.dataset.s));
+$('inboxRefresh').onclick = () => loadInbox();
+$('hideApplied').onchange = () => drawInbox();
+async function loadInbox() {
+  if (!TOKEN) return;
+  try {
+    const r = await api('/api/scout/jobs?view=inbox');
+    inboxJobs = r.jobs;
+    const c = r.counts, pending = (c.queued || 0) + (c.processing || 0) + (c.needs_page || 0);
+    const fresh = inboxJobs.filter(j => j.state === 'shortlisted').length;
+    $('inboxCount').textContent = fresh ? `(${fresh})` : '';
+    const thr = SETTINGS ? SETTINGS.prefs.threshold : 70;
+    $('inboxInfo').innerHTML = `Jobs with fit ≥ ${thr}%, best first (fit × how new × how few applicants).` +
+      (pending ? ` <b>${pending} still being screened…</b>` : '') +
+      (c.error ? ` <span style="color:var(--red)">${c.error} failed: see Job search.</span>` : '');
+    if (selJob && !inboxJobs.some(j => j.id === selJob.id)) selJob = null;
+    drawInbox();
+  } catch (e) { $('inboxInfo').textContent = 'Could not load the inbox: ' + e.message; }
+}
+function drawInbox() {
+  const hide = $('hideApplied').checked;
+  const jobs = inboxJobs.filter(j => !(hide && j.app_status && j.app_status !== 'not_applied'));
+  if (!jobs.length) {
+    $('inboxList').innerHTML = `<div class="empty" style="padding:30px 10px;font-size:13px"><b style="font-size:15px">No matching jobs yet</b>
+      Open LinkedIn, Indeed or Rozee.pk and press <b>Scan this page</b> in the CV Tailor extension, or paste links on the <a href="#" id="toScout">Job search</a> page.</div>`;
+    const a = $('toScout'); if (a) a.onclick = e => { e.preventDefault(); document.querySelector('nav button[data-view=scout]').click(); };
+    return;
+  }
+  $('inboxList').innerHTML = jobs.map(j => `<div class="jc ${selJob && selJob.id === j.id ? 'on' : ''}" data-jid="${j.id}">
+      <div class="jt">${esc(j.title || 'Job')}</div>
+      <div class="jm">${esc([j.company, j.location].filter(Boolean).join(' · '))}</div>
+      <div class="jr"><span class="fitb fit-${fitCls(j.fit)}">${j.fit ?? '-'}% fit</span>
+        ${j.critical ? `<span class="pill p-unmet">${j.critical} red alert${j.critical > 1 ? 's' : ''}</span>` : ''}
+        ${j.warnings ? `<span class="pill p-partial">${j.warnings} warning${j.warnings > 1 ? 's' : ''}</span>` : ''}
+        ${j.state === 'tailored' ? pill(j.app_status || 'not_applied', j.app_status && j.app_status !== 'not_applied' ? STATUS[j.app_status] : 'CV ready') : ''}
+        <span class="note" style="margin:0">${esc([ageTxt(j.age_days), j.applicants != null ? j.applicants + ' applicants' : '', j.work_mode && j.work_mode !== 'unknown' ? j.work_mode : '', j.easy_apply ? 'Easy Apply' : ''].filter(Boolean).join(' · '))}</span></div>
+      ${selJob && selJob.id === j.id ? jobDetail(selJob) : ''}</div>`).join('');
+  document.querySelectorAll('.jc').forEach(el => el.onclick = e => { if (!e.target.closest('.jd')) selectJob(+el.dataset.jid); });
+  bindDetail();
+}
+function jobDetail(j) {
+  const sc = j.screen || {}, flags = sc.red_flags || [], reqs = sc.requirements || [];
+  const unmet = reqs.filter(r => r.status !== 'met');
+  return `<div class="jd">${esc(sc.summary || '')}
+    ${flags.map(f => `<div class="flagline ${f.severity}">${f.severity === 'critical' ? 'Red alert: ' : 'Warning: '}${esc(f.text)}</div>`).join('')}
+    ${unmet.length ? `<div style="margin-top:8px"><b>Gaps</b><ul class="mini">${unmet.slice(0, 6).map(r => `<li>${esc(r.requirement)} <span class="pill p-${r.status}">${r.status}</span></li>`).join('')}</ul></div>` : ''}
+    <div class="note">${reqs.filter(r => r.status === 'met').length} of ${reqs.length} requirements met · checked by ${esc(j.engine || '')}</div>
+    <div class="acts"><button class="primary" style="width:auto;margin:0" data-act="tailor">${j.run_id ? 'Tailor again' : 'Tailor CV'}</button>
+      ${j.run_id ? `<button class="ghost" data-act="openrun">Open tailored CV</button>` : ''}
+      <a class="dl alt" href="${esc(j.url)}" target="_blank" rel="noopener">Open posting ↗</a>
+      <button class="ghost" data-act="skip">Not for me</button></div></div>`;
+}
+function bindDetail() {
+  document.querySelectorAll('.jd [data-act]').forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    const a = b.dataset.act;
+    if (a === 'tailor') return $('go').click();
+    if (a === 'openrun') { const res = await (await fetch('/api/run/' + selJob.run_id)).json(); if (!res.error) render(res, 'ov'); return; }
+    if (a === 'skip') { await post('/api/scout/action', { id: selJob.id, action: 'skip' }); selJob = null; loadInbox(); }
+  });
+}
+async function selectJob(id) {
+  if (selJob && selJob.id === id) { selJob = null; return drawInbox(); }
+  selJob = await api('/api/scout/job/' + id);
+  drawInbox();
+}
+setSide(sideMode);
+setInterval(() => { if (sideMode === 'inbox' && !document.hidden && !$('viewTailor').classList.contains('hidden')) loadInbox(); }, 15000);
+
+// ---------- Job search page
+const PREF_FIELDS = [
+  ['prefs.title_keywords', 'Job title must contain one of', 'list', 'Comma separated. Empty = any title.'],
+  ['prefs.exclude_title_words', 'Skip titles containing', 'list', 'Seniority words above your level. Remove a word to see those jobs.'],
+  ['prefs.locations', 'Locations you accept', 'list', 'Add "Remote" to accept remote jobs anywhere.'],
+  ['prefs.work_modes', 'Work modes', 'modes'],
+  ['prefs.years_experience', 'Your real years of experience', 'number'],
+  ['prefs.years_slack', 'Also show jobs asking up to N more years', 'number'],
+  ['prefs.threshold', 'Inbox: minimum job fit %', 'number'],
+  ['prefs.deep_min', 'Deep-check jobs with fit ≥ %', 'number'],
+  ['prefs.max_age_days', 'Skip jobs older than (days)', 'number'],
+  ['scan.max_per_scan', 'Max jobs opened per scan', 'number'],
+  ['prefs.blocklist_companies', 'Never show these companies', 'list'],
+  ['prefs.avoid_keywords', 'Skip jobs that mention', 'list'],
+  ['prefs.visa_note', 'Work authorization / visa', 'text', 'Used by the AI to judge location and visa red flags.'],
+  ['scan.passive', 'Extension: also send jobs I just open', 'bool'],
+  ['scan.deep_check', 'Deep-check good jobs with the deep engine', 'bool'],
+];
+const ENG_FIELDS = [['engines.screen', 'Screening (fast, every job)'], ['engines.deep', 'Deep check (good jobs only)'], ['engines.tailor', 'Tailoring + profile']];
+const getP = (o, path) => path.split('.').reduce((a, k) => a && a[k], o);
+const fid = path => 'f_' + path.replace('.', '_');
+function fieldHtml([path, label, type, hint]) {
+  const v = getP(SETTINGS, path), id = fid(path);
+  const wide = ['list', 'text'].includes(type) ? 'full' : '';
+  let input;
+  if (type === 'list') input = `<input type="text" id="${id}" value="${esc((v || []).join(', '))}">`;
+  else if (type === 'number') input = `<input type="text" id="${id}" value="${esc(v)}" inputmode="decimal">`;
+  else if (type === 'bool') return `<label class="radio full"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}><span>${label}</span></label>`;
+  else if (type === 'modes') input = `<div id="${id}">${['remote', 'hybrid', 'onsite'].map(m => `<label class="note" style="margin-right:12px"><input type="checkbox" value="${m}" ${(v || []).includes(m) ? 'checked' : ''}> ${m}</label>`).join('')}</div>`;
+  else input = `<input type="text" id="${id}" value="${esc(v)}">`;
+  return `<div class="${wide}"><label class="lbl">${label}</label>${input}${hint ? `<div class="note">${hint}</div>` : ''}</div>`;
+}
+function engineOptions(sel) {
+  const provs = (ST && ST.providers) || [], claude = ST && ST.engines.claude;
+  const cl = [['', 'Claude (Claude Code default)'], ['opus', 'Claude Opus'], ['sonnet', 'Claude Sonnet'], ['haiku', 'Claude Haiku']];
+  return `<optgroup label="Claude Code">${cl.map(([v, l]) => `<option value="${v}" ${claude ? '' : 'disabled'} ${v === sel ? 'selected' : ''}>${l}</option>`).join('')}</optgroup>
+    <optgroup label="API keys from .env">${provs.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.label)}${p.available ? ' · ' + esc(p.model) : ' (no key: add ' + esc(p.key) + ')'}</option>`).join('')}</optgroup>`;
+}
+function drawSettings() {
+  $('prefForm').innerHTML = PREF_FIELDS.map(fieldHtml).join('');
+  $('engForm').innerHTML = ENG_FIELDS.map(([path, label]) => `<div><label class="lbl">${label}</label><select id="${fid(path)}">${engineOptions(getP(SETTINGS, path))}</select></div>`).join('') +
+    `<div class="full note">If an engine has no key, hits a rate limit or fails, the next available one is used automatically.</div>`;
+}
+function readSettings() {
+  const patch = {};
+  const put = (path, v) => { const [a, b] = path.split('.'); (patch[a] = patch[a] || {})[b] = v; };
+  PREF_FIELDS.forEach(([path, , type]) => {
+    const el = $(fid(path));
+    if (type === 'bool') put(path, el.checked);
+    else if (type === 'modes') put(path, [...el.querySelectorAll('input:checked')].map(i => i.value));
+    else put(path, el.value);
+  });
+  ENG_FIELDS.forEach(([path]) => put(path, $(fid(path)).value));
+  return patch;
+}
+$('saveSettings').onclick = async () => {
+  try {
+    const r = await post('/api/settings', { patch: readSettings() });
+    SETTINGS = r.settings; ST.settings = SETTINGS; drawSettings();
+    $('settingsNote').textContent = 'Saved. New jobs use these filters. Press "Re-screen all" to apply them to jobs already scanned.';
+    modelsBuilt = false; buildModels(ST);
+  } catch (e) { $('settingsNote').textContent = e.message; }
+};
+const STATE_LABEL = { needs_page:'Waiting for page', queued:'Queued', processing:'Screening…', filtered:'Filtered out', duplicate:'Duplicate',
+  low_fit:'Low fit', shortlisted:'In inbox', tailored:'CV tailored', skipped:'Skipped', error:'Error' };
+const STATE_PILL = { needs_page:'info', queued:'info', processing:'info', filtered:'not_applied', duplicate:'not_applied', low_fit:'partial',
+  shortlisted:'met', tailored:'applied', skipped:'not_applied', error:'fail' };
+async function loadScout() {
+  if (!SETTINGS) await loadState(false);
+  drawSettings();
+  loadStatus(); loadProfile(); loadAllJobs();
+}
+async function loadStatus() {
+  try {
+    const s = await api('/api/scout/status');
+    const c = s.counts;
+    $('scoutCounts').innerHTML = Object.entries(STATE_LABEL).filter(([k]) => c[k]).map(([k, l]) => `<span><b>${c[k]}</b> ${l}</span>`).join('') || '<span>No jobs scanned yet</span>';
+    $('pauseBtn').textContent = s.paused ? 'Resume screening' : 'Pause screening';
+    $('pauseBtn').dataset.paused = s.paused ? '1' : '';
+    $('scoutLine').textContent = `Extension last seen: ${s.ext_seen || 'never'}` + (s.last_scan ? ` · last scan ${s.last_scan.at}: ${s.last_scan.found} jobs found, ${s.last_scan.added} new` : '');
+    const w = [];
+    if (!s.has_cv) w.push('Upload your CV on the Tailor page first: screening needs it.');
+    if (!s.profile_version) w.push('Build your profile below for better screening (GitHub and portfolio skills count as evidence).');
+    if (!s.screen_wanted_ok) w.push(`Screening engine "${s.screen_wanted}" has no API key, so ${s.screen_engine || 'nothing'} is used instead. Add the key to .env and restart.`);
+    Object.entries(s.adapter_health || {}).forEach(([a, h]) => { if (h.fallback) w.push(`${a}: page layout not recognised (${h.at}); the generic reader was used, so details may be less accurate.`); });
+    $('scoutWarn').innerHTML = w.map(x => `<div class="box warn">${esc(x)}</div>`).join('');
+  } catch (e) { $('scoutWarn').innerHTML = `<div class="box warn">${esc(e.message)}</div>`; }
+}
+$('pauseBtn').onclick = async () => { await post('/api/settings', { patch:{ scan:{ paused: !$('pauseBtn').dataset.paused } } }); loadStatus(); };
+$('rescreenAll').onclick = async () => { const r = await post('/api/scout/action', { action:'rescreen_all' }); $('bulkNote').textContent = `${r.n} jobs queued for screening again.`; loadStatus(); loadAllJobs(); };
+$('bulkBtn').onclick = async () => {
+  try {
+    const r = await post('/api/scout/bulk', { text: $('bulkLinks').value });
+    $('bulkNote').textContent = `${r.added} new, ${r.known} already known.` + (r.need_page.length ? ` ${r.need_page.length} need the extension to read the page (non-LinkedIn sites): open the extension and press "Read waiting pages".` : '');
+    $('bulkLinks').value = ''; loadStatus(); loadAllJobs();
+  } catch (e) { $('bulkNote').textContent = e.message; }
+};
+$('stateFilter').innerHTML += Object.entries(STATE_LABEL).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+$('stateFilter').onchange = () => loadAllJobs();
+$('allRefresh').onclick = () => { loadStatus(); loadAllJobs(); };
+async function loadAllJobs() {
+  const st = $('stateFilter').value;
+  const { jobs } = await api('/api/scout/jobs?view=all' + (st ? '&state=' + st : ''));
+  $('allEmpty').textContent = jobs.length ? '' : 'Nothing here yet.';
+  $('allJobs').innerHTML = jobs.map(j => `<tr>
+      <td style="white-space:nowrap">${esc((j.first_seen || '').slice(5, 16))}</td>
+      <td><b>${esc(j.title || '(reading…)')}</b> <a href="${esc(j.url)}" target="_blank" rel="noopener" class="note">${esc(j.source)} ↗</a>${j.summary ? `<div class="note" style="margin-top:2px">${esc(j.summary)}</div>` : ''}</td>
+      <td>${esc(j.company || '')}</td>
+      <td>${pill(STATE_PILL[j.state] || 'info', STATE_LABEL[j.state] || j.state)}${j.reason || j.error ? `<div class="note" style="margin-top:2px">${esc(j.reason || j.error)}</div>` : ''}</td>
+      <td>${j.fit == null ? '-' : `<span class="fitb fit-${fitCls(j.fit)}">${j.fit}%</span>`}</td>
+      <td>${j.priority ?? '-'}</td>
+      <td style="white-space:nowrap">${['filtered', 'low_fit', 'duplicate', 'skipped'].includes(j.state) ? `<button class="ghost small" data-ja="force" data-id="${j.id}" title="Ignore the filters and screen this job">Screen anyway</button>` : ''}
+        ${['error', 'needs_page'].includes(j.state) ? `<button class="ghost small" data-ja="retry" data-id="${j.id}">Retry</button>` : ''}
+        <button class="link" data-ja="delete" data-id="${j.id}" title="Remove from the list">✕</button></td></tr>`).join('');
+  document.querySelectorAll('[data-ja]').forEach(b => b.onclick = async () => { await post('/api/scout/action', { id: +b.dataset.id, action: b.dataset.ja }); loadAllJobs(); loadStatus(); });
+}
+async function loadProfile() {
+  const r = await api('/api/profile');
+  $('pGithub').value = r.sources.github || ''; $('pPortfolio').value = r.sources.portfolio || '';
+  $('pLinkedin').value = r.sources.linkedin_text || ''; $('pNotes').value = r.sources.notes || '';
+  drawProfile(r.profile);
+}
+function drawProfile(p) {
+  $('profVer').textContent = p ? `Built ${fmtVer(p.version)} · ${p.engine || ''}` : 'Not built yet';
+  if (!p) { $('profView').innerHTML = ''; return; }
+  const lvl = { professional:'met', project:'partial', familiar:'not_applied' };
+  $('profView').innerHTML = `<h3>${esc(p.headline)}</h3><div class="note">${esc(p.years_experience)} years professional (${esc(p.years_calc)})</div>
+    <p style="font-size:13px;line-height:1.5">${esc(p.summary)}</p>
+    <details><summary>${(p.skills || []).length} skills with evidence</summary><table style="margin-top:6px"><tbody>${(p.skills || []).map(s => `<tr><td><b>${esc(s.skill)}</b></td><td>${pill(lvl[s.level] || 'info', s.level)}</td><td class="note">${(s.evidence || []).map(e => esc(e.source + ': ' + e.ref)).join('<br>')}</td></tr>`).join('')}</tbody></table></details>
+    <details><summary>${(p.projects || []).length} projects</summary><ul class="clean">${(p.projects || []).map(x => `<li><b>${esc(x.name)}</b>${x.url ? ` <a href="${esc(x.url)}" target="_blank" class="note">↗</a>` : ''}: ${esc(x.what)}</li>`).join('')}</ul></details>
+    ${(p.gaps || []).length ? `<details><summary>Common gaps to work on</summary><ul class="clean">${p.gaps.map(g => `<li>${esc(g)}</li>`).join('')}</ul></details>` : ''}`;
+}
+$('buildProfile').onclick = async () => {
+  const b = $('buildProfile'); b.disabled = true;
+  try {
+    const sources = { github: $('pGithub').value, portfolio: $('pPortfolio').value, linkedin_text: $('pLinkedin').value, notes: $('pNotes').value };
+    const { job_id } = await post('/api/profile/build', { sources });
+    while (true) {
+      await new Promise(r => setTimeout(r, 1500));
+      const j = await (await fetch('/api/job/' + job_id)).json();
+      $('profStep').textContent = j.step || '';
+      if (j.status === 'done') { drawProfile(j.result.profile); $('profStep').textContent = 'Profile ready. Press "Re-screen all" to re-check scanned jobs with it.'; break; }
+      if (j.status === 'error') throw new Error(j.error);
+    }
+    loadState(false);
+  } catch (e) { $('profStep').textContent = 'Failed: ' + e.message; }
+  finally { b.disabled = false; }
+};
+setInterval(() => { if (!$('viewScout').classList.contains('hidden') && !document.hidden) loadStatus(); }, 8000);
+if (location.hash === '#inbox') setSide('inbox');
+if (location.hash === '#scout') setTimeout(() => document.querySelector('nav button[data-view=scout]').click(), 300);
 
 loadState(true);
 </script>

@@ -5,6 +5,7 @@ Word CVs are edited in place, so the original formatting is kept exactly.
 """
 import base64
 import json
+import secrets
 import os
 import re
 import shutil
@@ -32,6 +33,9 @@ def load_env():
 load_env()
 
 from cvt import docx_edit, engine, render, scoring  # noqa: E402  (after .env is loaded)
+from cvt import scout as scoutmod  # noqa: E402
+from cvt.profile import Profile  # noqa: E402
+from cvt.store import Store  # noqa: E402
 from cvt.extract import extract_text  # noqa: E402
 from cvt.jobfetch import fetch_job  # noqa: E402
 
@@ -39,13 +43,30 @@ STATIC = ROOT / "static"
 RUNS = ROOT / "runs"
 CACHE = ROOT / "cache"
 APPS = ROOT / "applications"      # one readable folder per job: CV, cover letter, job text, application.json
-for d in (RUNS, CACHE, APPS):
+DATA = ROOT / "data"              # scout.db, settings.json, token (git-ignored)
+for d in (RUNS, CACHE, APPS, DATA):
     d.mkdir(exist_ok=True)
 STATE_FILE = CACHE / "state.json"
 PORT = int(os.environ.get("CV_TAILOR_PORT", "8765"))
 STATUSES = ["not_applied", "applied", "interview", "offer", "rejected"]
 
 JOBS, JOBS_LOCK = {}, threading.Lock()
+
+TOKEN_FILE = DATA / "token"
+if not TOKEN_FILE.exists():
+    TOKEN_FILE.write_text(secrets.token_urlsafe(24), encoding="utf-8")
+TOKEN = TOKEN_FILE.read_text(encoding="utf-8").strip()
+STORE = Store(DATA / "scout.db")
+SETTINGS = scoutmod.Settings(DATA / "settings.json")
+PROFILE = Profile(ROOT / "profile")
+
+
+def cv_text_cached() -> str:
+    f = CACHE / "cv_text.txt"
+    return f.read_text(encoding="utf-8") if f.exists() else ""
+
+
+SCOUT = scoutmod.Scout(STORE, SETTINGS, PROFILE, cv_text_cached, DATA / "work")
 
 
 def set_job(jid, **kw):
@@ -125,6 +146,7 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
     prev = json.loads((run_dir / f"result_v{v}.json").read_text(encoding="utf-8")) if instruction and v else None
     prev_analysis = {k: prev.get(k) for k in ("requirements", "red_flags", "keywords")} if prev else None
     new_v = v + 1
+    profile_md = PROFILE.summary_md() if opts.get("use_profile", True) else ""
 
     # Render the original Word file to PDF in parallel (page count + side-by-side view)
     orig_thread = None
@@ -142,7 +164,7 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
         _, items = docx_edit.read_paragraphs(src)
         system, prompt = engine.build_tailor_prompt("docx", original_text, jd_text, opts, paragraphs=docx_edit.for_prompt(items),
                                                     base_text=meta.get("start_docx"), instruction=instruction,
-                                                    prev_analysis=prev_analysis)
+                                                    prev_analysis=prev_analysis, profile_md=profile_md)
         data = engine.call(system, prompt, engine.schema("docx"), model, run_dir)
         set_job(jid, step="Applying the edits to your Word file...")
         diff = docx_edit.apply_edits(src, docx_out, data.get("edits"))
@@ -156,7 +178,7 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
         elif (run_dir / "base_cv.txt").exists():
             base_text = (run_dir / "base_cv.txt").read_text(encoding="utf-8")
         system, prompt = engine.build_tailor_prompt("template", original_text, jd_text, opts, base_text=base_text,
-                                                    instruction=instruction, prev_analysis=prev_analysis)
+                                                    instruction=instruction, prev_analysis=prev_analysis, profile_md=profile_md)
         data = engine.call(system, prompt, engine.schema("template"), model, run_dir)
         if not isinstance(data.get("cv"), dict) or not data["cv"].get("sections"):
             raise RuntimeError("The AI returned an incomplete CV. Try again or pick another model.")
@@ -195,8 +217,36 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
                 cover_base=f"{safe_name(name, 30)}_Cover_Letter_{target}".strip("_"))
     write_meta(run_dir, meta)
     save_state(last_run=run_dir.name)
-    sync_app(run_dir.name)
+    folder = sync_app(run_dir.name)
+    if meta.get("scout_id"):
+        try:
+            SCOUT.action(int(meta["scout_id"]), "tailored", run_id=run_dir.name, folder=folder)
+        except Exception:
+            traceback.print_exc()
     set_job(jid, status="done", step="Done", result=payload(run_dir.name))
+
+
+def profile_worker(jid: str, model: str):
+    data = PROFILE.build(cv_text_cached(), model, DATA / "work", log=lambda m: set_job(jid, step=m))
+    set_job(jid, status="done", step="Done", result={"profile": data})
+
+
+def scout_job_row(r: dict, full=False) -> dict:
+    out = {k: r.get(k) for k in ("id", "key", "source", "url", "title", "company", "location", "work_mode", "posted_label",
+                                 "applicants", "easy_apply", "state", "reason", "fit", "verdict", "engine", "stage",
+                                 "run_id", "folder", "error", "first_seen", "updated", "via")}
+    age = scoutmod.current_age(r)
+    out["age_days"] = None if age is None else round(age, 1)
+    out["priority"] = scoutmod.priority(r) if r.get("fit") is not None else None
+    sc = json.loads(r["screen"]) if r.get("screen") else {}
+    out["critical"] = sum(1 for f in sc.get("red_flags") or [] if f.get("severity") == "critical")
+    out["warnings"] = sum(1 for f in sc.get("red_flags") or [] if f.get("severity") != "critical")
+    out["summary"] = sc.get("summary", "")
+    if r.get("folder"):
+        out["app_status"] = read_app(APPS / r["folder"]).get("status")
+    if full:
+        out["text"], out["screen"] = r.get("text") or "", sc
+    return out
 
 
 def kit_worker(jid: str, run_dir: Path, model: str):
@@ -235,6 +285,7 @@ def payload(run_id: str):
         "folder": af.name if af else None,
         "cv_name": meta.get("cv_name", ""), "status": status or meta.get("status", "not_applied"), "updated": meta.get("updated", ""),
         "jd_url": meta.get("jd_url", ""), "jd_text": (run_dir / "jd.txt").read_text(encoding="utf-8"),
+        "scout_id": meta.get("scout_id"), "used_profile": bool((meta.get("opts") or {}).get("use_profile", True) and PROFILE.version()),
         "data": data, "kit": kit,
         "pdf_url": url(f"tailored_v{v}.pdf"), "docx_url": url(f"tailored_v{v}.docx"), "txt_url": url(f"tailored_v{v}.txt"),
         "preview_url": url(f"preview_v{v}.html"), "original_pdf_url": url("original.pdf"),
@@ -396,9 +447,28 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def host_ok(self) -> bool:
+        """Block DNS-rebinding: only answer requests addressed to this machine."""
+        host = (self.headers.get("Host") or "").split(":")[0].lower()
+        return host in ("localhost", "127.0.0.1", "[::1]")
+
+    def token_ok(self) -> bool:
+        ok = secrets.compare_digest(self.headers.get("X-CVT-Token") or "", TOKEN)
+        if ok and self.headers.get("X-CVT-Client") == "extension":
+            STORE.kv_set("ext_seen", time.strftime("%Y-%m-%d %H:%M:%S"))
+        return ok
+
     def do_GET(self):
+        if not self.host_ok():
+            return self.send_error(403)
         url = urlparse(self.path)
         p, q = url.path, parse_qs(url.query or "")
+        if p == "/api/pair":            # the extension reads the token (other websites can't read this: no CORS)
+            return self.send_json({"token": TOKEN, "app": "cv-tailor"})
+        if p.startswith("/api/scout/") or p in ("/api/settings", "/api/profile"):
+            if not self.token_ok():
+                return self.send_json({"error": "bad token"}, 401)
+            return self.scout_get(p, q)
         if p in ("/", "/index.html"):
             return self.send_file(STATIC / "index.html")
         if p in ("/favicon.ico", "/favicon.svg"):
@@ -415,7 +485,8 @@ class Handler(BaseHTTPRequestHandler):
                     last = payload(st["last_run"])
                 except Exception:
                     last = None
-            return self.send_json({"cv": cv, "last": last,
+            return self.send_json({"cv": cv, "last": last, "token": TOKEN, "settings": SETTINGS.get(),
+                                   "profile_version": PROFILE.version(),
                                    "engines": {"claude": bool(engine.claude_exe())}, "providers": engine.providers_status(),
                                    "pdf_engine": bool(render.soffice())})
         if p == "/api/runs":
@@ -457,9 +528,87 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n).decode("utf-8")) if n else {}
 
+    def scout_get(self, p, q):
+        if p == "/api/settings":
+            return self.send_json({"settings": SETTINGS.get(), "providers": engine.providers_status(),
+                                   "claude": bool(engine.claude_exe())})
+        if p == "/api/profile":
+            return self.send_json({"sources": PROFILE.sources(), "profile": PROFILE.data(), "summary": PROFILE.summary_md()})
+        if p == "/api/scout/status":
+            st = SETTINGS.get()
+            want = st["engines"].get("screen") or "groq"
+            screen_chain = engine.chain(want)
+            return self.send_json({"counts": STORE.counts(), "paused": st["scan"].get("paused"),
+                                   "screen_engine": screen_chain[0] if screen_chain else None, "screen_wanted": want,
+                                   "screen_wanted_ok": engine.engine_ok(want),
+                                   "adapter_health": STORE.kv_get("adapter_health", {}), "ext_seen": STORE.kv_get("ext_seen"),
+                                   "profile_version": PROFILE.version(), "has_cv": bool(cv_text_cached()),
+                                   "last_scan": STORE.kv_get("last_scan")})
+        if p == "/api/scout/jobs":
+            view = (q.get("view") or ["inbox"])[0]
+            if view == "inbox":
+                rows = STORE.q("SELECT * FROM jobs WHERE state IN ('shortlisted','tailored')")
+                out = [scout_job_row(r) for r in rows]
+                out.sort(key=lambda r: (r["state"] == "tailored", -(r["priority"] or 0)))
+            else:
+                state = (q.get("state") or [""])[0]
+                rows = STORE.q("SELECT * FROM jobs" + (" WHERE state=?" if state else "") + " ORDER BY id DESC LIMIT 1000",
+                               (state,) if state else ())
+                out = [scout_job_row(r) for r in rows]
+            return self.send_json({"jobs": out, "counts": STORE.counts()})
+        if p == "/api/scout/needs-page":
+            n = int((q.get("limit") or ["20"])[0])
+            return self.send_json({"jobs": STORE.q("SELECT id, url FROM jobs WHERE state='needs_page' ORDER BY id LIMIT ?", (n,))})
+        if p.startswith("/api/scout/job/"):
+            r = STORE.get(int(p.rsplit("/", 1)[-1] or 0))
+            return self.send_json(scout_job_row(r, full=True) if r else {"error": "not found"}, 200 if r else 404)
+        self.send_error(404)
+
+    def scout_post(self, p, body):
+        if p == "/api/settings":
+            return self.send_json({"settings": SETTINGS.patch(body.get("patch") or {})})
+        if p == "/api/profile/sources":
+            return self.send_json({"sources": PROFILE.save_sources(body)})
+        if p == "/api/profile/build":
+            if body.get("sources"):
+                PROFILE.save_sources(body["sources"])
+            model = body.get("model", SETTINGS.get()["engines"].get("tailor", ""))
+            return self.send_json({"job_id": start_job(profile_worker, model)})
+        if p == "/api/scout/ingest":
+            items = body.get("items") or []
+            if len(items) > 300:
+                raise ValueError("Too many jobs in one request")
+            r = SCOUT.ingest(items, via=body.get("via") or "scan")
+            if body.get("via") == "scan":
+                STORE.kv_set("last_scan", {"at": time.strftime("%Y-%m-%d %H:%M"), "page": body.get("page", ""),
+                                           "found": len(items), "added": r["added"], "adapter": body.get("adapter"),
+                                           "health": body.get("health")})
+            return self.send_json(r)
+        if p == "/api/scout/page":
+            return self.send_json(SCOUT.page(body))
+        if p == "/api/scout/action":
+            if body.get("action") == "rescreen_all":
+                return self.send_json({"ok": True, "n": SCOUT.rescreen_all()})
+            SCOUT.action(int(body.get("id") or 0), body.get("action", ""), reason=body.get("reason"))
+            return self.send_json({"ok": True})
+        if p == "/api/scout/bulk":        # paste many job links at once
+            urls = re.findall(r"https?://\S+", body.get("text") or "")
+            return self.send_json(SCOUT.ingest([{"url": u.rstrip(".,;)")} for u in urls[:200]], via="bulk"))
+        self.send_error(404)
+
     def do_POST(self):
+        if not self.host_ok():
+            return self.send_error(403)
+        # Only JSON posts: a cross-site form can't send application/json without a CORS preflight, which we never allow.
+        if not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
+            return self.send_json({"error": "JSON only"}, 415)
         try:
             body = self.read_json()
+            p = urlparse(self.path).path
+            if p.startswith("/api/scout/") or p.startswith("/api/profile") or p == "/api/settings":
+                if not self.token_ok():
+                    return self.send_json({"error": "bad token"}, 401)
+                return self.scout_post(p, body)
             routes = {"/api/tailor": self.start_tailor, "/api/refine": self.start_refine, "/api/kit": self.start_kit,
                       "/api/fetch-job": lambda b: self.send_json(fetch_job(b.get("url", ""))),
                       "/api/clear-cache": self.clear_cache, "/api/run-status": self.run_status,
@@ -538,6 +687,8 @@ class Handler(BaseHTTPRequestHandler):
         (run_dir / "jd.txt").write_text(jd_text, encoding="utf-8")
         meta = {"version": 0, "cv_name": cv_name, "jd_url": jd_url, "created": time.strftime("%Y-%m-%d %H:%M"),
                 "status": "not_applied", "converted": False}
+        if body.get("scout_id"):
+            meta["scout_id"] = int(body["scout_id"])
         if ext == ".docx":
             meta["mode"] = "docx"
             shutil.copy(run_dir / "input.docx", run_dir / "source.docx")
@@ -600,6 +751,7 @@ def migrate_runs():
 
 def main():
     migrate_runs()
+    SCOUT.start()
     if not (engine.claude_exe() or any(p["available"] for p in engine.providers_status())):
         raise SystemExit("No AI available: install/log in to the claude CLI or add an API key to .env (see .env.example).")
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)

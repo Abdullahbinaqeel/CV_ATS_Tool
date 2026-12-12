@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "CV Tailor - Job Scout",
+  "version": "1.0.0",
+  "description": "Reads job listings on LinkedIn, Indeed and Rozee.pk and sends them to your local CV Tailor to screen against your profile.",
+  "permissions": ["storage", "scripting", "tabs", "activeTab", "alarms"],
+  "host_permissions": [
+    "http://127.0.0.1:8765/*",
+    "http://localhost:8765/*",
+    "https://*.linkedin.com/*",
+    "https://*.indeed.com/*",
+    "https://*.rozee.pk/*"
+  ],
+  "optional_host_permissions": ["https://*/*", "http://*/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://*.linkedin.com/jobs/*", "https://*.indeed.com/*", "https://*.rozee.pk/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_title": "CV Tailor - Job Scout",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}
