@@ -11,7 +11,7 @@
     <span id="dot" class="dot" title="Server status"></span>
   </header>
 
-  <div id="offline" class="box warn hidden">CV Tailor is not running. Double-click <b>start.bat</b> in the cv-tailor folder, then reopen this.</div>
+  <div id="offline" class="box warn hidden">CV Tailor is not running. Double-click <b>start.bat</b> in the cv-tailor folder, then reopen this. If it runs on another address, set it under <b>Connection</b> below.</div>
 
   <section id="main">
     <div id="setupBox" class="box warn hidden">Finish the quick setup in CV Tailor first (your CV, profile links and job preferences), so jobs can be judged against you.
@@ -39,14 +39,15 @@
       <div class="note" id="saveNote"></div>
     </details>
 
-    <details>
-      <summary>Connection</summary>
-      <label class="lbl">CV Tailor address</label>
-      <input type="text" id="server" placeholder="http://127.0.0.1:8765">
-      <button id="serverBtn" class="ghost">Save &amp; reconnect</button>
-      <div class="note">The extension only talks to CV Tailor on your own computer. It never clicks Apply or fills forms.</div>
-    </details>
   </section>
+
+  <details id="conn">
+    <summary>Connection</summary>
+    <label class="lbl">CV Tailor address</label>
+    <input type="text" id="server" placeholder="http://127.0.0.1:8765">
+    <button id="serverBtn" class="ghost">Save &amp; reconnect</button>
+    <div class="note">The extension only talks to CV Tailor on your own computer. It never clicks Apply or fills forms.</div>
+  </details>
   <script src="popup.js"></script>
 </body>
 </html>

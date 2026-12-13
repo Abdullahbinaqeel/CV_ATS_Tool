@@ -77,6 +77,13 @@ class Rules(unittest.TestCase):
     def test_title_keywords(self):
         self.assertIn("target keywords", scout.rule_filter(self.job(title="Sales Executive"), PREFS))
 
+    def test_title_keywords_do_not_hide_close_titles(self):
+        p = {**PREFS, "title_keywords": ["AI Engineer", "Full Stack", "AI Agents"]}
+        for t in ["AI Agent Engineer", "Applied AI Engineer", "Full-Stack Developer", "Engineer, AI Platform", "AI Agent Developer"]:
+            self.assertIsNone(scout.rule_filter(self.job(title=t), p), t)
+        for t in ["Sales Engineer", "AI Sales Executive", "Stack Overflow Moderator"]:
+            self.assertIn("target keywords", scout.rule_filter(self.job(title=t), p), t)
+
     def test_years(self):
         r = scout.rule_filter(self.job(text="Requires 5+ years of experience building APIs."), PREFS)
         self.assertIn("5+ years", r)
@@ -133,6 +140,20 @@ class StoreAndIngest(unittest.TestCase):
         self.sc.page({"url": "https://pk.indeed.com/viewjob?jk=aa11", "text": "x" * 300})
         self.assertEqual(self.store.by_key("indeed:aa11")["state"], "queued")
         self.assertEqual(self.store.claim()["key"], "linkedin:123456789")
+
+    def test_unreadable_pages_keep_a_clear_reason(self):
+        urls = ["https://careers.acme.com/jobs/1", "https://www.rozee.pk/acme-ai-engineer-lahore-jobs-1234567",
+                "https://careers.acme.com/jobs/2"]
+        self.sc.ingest([{"url": u, "title": "AI Engineer"} for u in urls])
+        self.sc.page({"url": urls[0], "text": "", "no_access": True})
+        self.sc.page({"url": urls[1], "text": "", "blocked": True})
+        self.sc.page({"url": urls[2], "text": "short"})
+        a, b, c = (self.store.by_key(scout.canonical(u)[0]) for u in urls)
+        self.assertEqual(a["state"], "needs_page")
+        self.assertIn("not allowed to read careers.acme.com", a["error"])
+        self.assertEqual(b["state"], "needs_page")
+        self.assertIn("bot check", b["error"])
+        self.assertEqual(c["state"], "error")
 
     def test_reevaluate_without_ai(self):
         sc, st = self.sc, self.store

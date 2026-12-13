@@ -97,20 +97,31 @@ def load_state() -> dict:
         return {}
 
 
+STATE_LOCK = threading.Lock()
+
+
 def save_state(**kw):
-    st = load_state()
-    st.update(kw)
-    STATE_FILE.write_text(json.dumps(st, indent=2, ensure_ascii=False), encoding="utf-8")
+    with STATE_LOCK:
+        st = load_state()
+        st.update(kw)
+        tmp = STATE_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(st, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, STATE_FILE)        # readers never see a half-written file
+
+
+CV_LOCK = threading.Lock()          # two uploads at the same time (two tabs) must not delete each other's file
 
 
 def cache_cv(name: str, data: bytes, text: str):
-    before = cv_hash((CACHE / "cv_text.txt").read_text(encoding="utf-8")) if (CACHE / "cv_text.txt").exists() else ""
-    for old in CACHE.glob("cv_source.*"):
-        old.unlink()
-    ext = Path(name).suffix.lower() or ".txt"
-    (CACHE / f"cv_source{ext}").write_bytes(data)
-    (CACHE / "cv_text.txt").write_text(text, encoding="utf-8")
-    save_state(cv={"name": name, "ext": ext, "saved": time.strftime("%Y-%m-%d %H:%M")})
+    with CV_LOCK:
+        before = cv_hash((CACHE / "cv_text.txt").read_text(encoding="utf-8")) if (CACHE / "cv_text.txt").exists() else ""
+        ext = Path(name).suffix.lower() or ".txt"
+        for old in CACHE.glob("cv_source.*"):
+            if old.suffix.lower() != ext:
+                old.unlink(missing_ok=True)
+        (CACHE / f"cv_source{ext}").write_bytes(data)
+        (CACHE / "cv_text.txt").write_text(text, encoding="utf-8")
+        save_state(cv={"name": name, "ext": ext, "saved": time.strftime("%Y-%m-%d %H:%M")})
     if before != cv_hash(text) and "SCOUT" in globals():
         # A profile summarises the CV, so with a profile the jobs are re-screened after the profile is rebuilt.
         if not PROFILE.version():

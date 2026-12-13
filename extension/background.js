@@ -105,7 +105,11 @@ async function runQueue() {
           await api('/api/scout/page', { url: item.url, text: '', blocked: !!(job && job.blocked) });
         }
       } catch (e) {
-        await progress({ lastError: String(e.message || e) });
+        const msg = String(e.message || e);
+        await progress({ lastError: msg });
+        if (/cannot access|must request permission/i.test(msg)) {          // site not allowed yet: say so on the job
+          await api('/api/scout/page', { url: item.url, text: '', no_access: true }).catch(() => {});
+        }
       }
       const { queue: q2 = [], scan = {} } = await store.get(['queue', 'scan']);
       await store.set({ queue: q2.filter(x => x.url !== item.url),
@@ -126,7 +130,14 @@ async function runQueue() {
 async function scan(tabId) {
   const s = await settings();
   try { await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] }); } catch (_) {}
-  const res = await chrome.tabs.sendMessage(tabId, { type: 'collect' });
+  let res;
+  try { res = await chrome.tabs.sendMessage(tabId, { type: 'collect' }); }
+  catch (e) {
+    const tab = await chrome.tabs.get(tabId).catch(() => ({}));
+    if (!/^https?:/.test(tab.url || '')) throw new Error('Open a job page (a normal website) first, then press Scan.');
+    throw new Error('CV Tailor is not allowed to read this page. Click the extension icon while this job page is open ' +
+                    '(Chrome then lets it read this tab), or reload the page and try again.');
+  }
   if (!res || res.error) throw new Error((res && res.error) || 'Could not read this page.');
   const items = (res.items || []).slice(0, 300);
   let r = { added: 0, known: 0, need_page: [] };

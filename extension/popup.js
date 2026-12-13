@@ -74,6 +74,7 @@ async function refresh() {
     $('warn').innerHTML = w.map(x => `<div class="box warn">${esc(x)}</div>`).join('');
   } catch (e) {
     $('dot').className = 'dot off'; $('offline').classList.remove('hidden'); $('main').classList.add('hidden');
+    if (!$('conn').dataset.auto) { $('conn').open = true; $('conn').dataset.auto = '1'; }
   }
   const { scan, queue = [], readPaused, server } = await chrome.storage.local.get(['scan', 'queue', 'readPaused', 'server']);
   $('pauseRead').checked = !!readPaused;

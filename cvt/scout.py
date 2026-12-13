@@ -186,6 +186,21 @@ def _word(term: str, text: str) -> bool:
     return bool(re.search(r"(?<![A-Za-z0-9])" + re.escape(term.lower()) + r"(?![A-Za-z0-9])", (text or "").lower()))
 
 
+def _title_has(kw: str, title: str) -> bool:
+    """Title keyword match that does not hide good jobs: 'AI Engineer' also matches 'AI Agent Engineer',
+    'Full Stack' matches 'Full-Stack', 'AI Agents' matches 'AI Agent Developer'."""
+    t = re.sub(r"[-/_|,()]+", " ", title or "")
+    k = re.sub(r"[-/_|,()]+", " ", kw or "").strip()
+    if not k:
+        return False
+    if _word(k, t):
+        return True
+    words = k.split()
+    def one(w):
+        return _word(w, t) or (len(w) > 3 and w.lower().endswith("s") and _word(w[:-1], t))
+    return len(words) > 1 and all(one(w) for w in words)
+
+
 def norm_key(*parts) -> str:
     return re.sub(r"[^a-z0-9]+", " ", " ".join(p or "" for p in parts).lower()).strip()
 
@@ -204,7 +219,7 @@ def rule_filter(job: dict, prefs: dict) -> str | None:
         if w and _word(w, title):
             return f"Title has '{w}' (excluded seniority)"
     kws = prefs.get("title_keywords") or []
-    if kws and title and not any(_word(k, title) for k in kws):
+    if kws and title and not any(_title_has(k, title) for k in kws):
         return "Title doesn't match your target keywords"
     for w in prefs.get("avoid_keywords") or []:
         if w and w.lower() in text.lower():
@@ -310,12 +325,17 @@ class Scout:
             key, _, _ = canonical(p.get("url", ""))
             row = self.store.by_key(key)
             if row and row["state"] == "needs_page":
-                if p.get("blocked"):
+                if p.get("no_access"):
+                    host = urlparse(p.get("url", "")).netloc
+                    self.store.update(row["id"], error=f"The extension is not allowed to read {host} yet. Press 'Read waiting "
+                                                        "pages' in the extension and click Allow.")
+                elif p.get("blocked"):
                     self.store.update(row["id"], error="The site showed a bot check. Open the job yourself (with passive "
                                                         "mode on it is sent automatically) or press Retry later.")
                 else:
                     self.store.update(row["id"], state="error", error="The page had no readable job description")
-            return {"ok": False, "error": "blocked by a bot check" if p.get("blocked") else "no description found"}
+            return {"ok": False, "error": "no access to this site" if p.get("no_access") else
+                    "blocked by a bot check" if p.get("blocked") else "no description found"}
         if p.get("health"):
             h = self.store.kv_get("adapter_health", {})
             h[p.get("adapter") or "generic"] = {**p["health"], "at": time.strftime("%Y-%m-%d %H:%M"), "url": p.get("url")}
