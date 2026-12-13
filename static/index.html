@@ -918,7 +918,11 @@ function drawInbox() {
   const jobs = inboxJobs.filter(j => !(hide && j.app_status && j.app_status !== 'not_applied'));
   if (!jobs.length) {
     $('inboxList').innerHTML = `<div class="empty" style="padding:30px 10px;font-size:13px"><b style="font-size:15px">No matching jobs yet</b>
-      Open LinkedIn, Indeed or Rozee.pk and press <b>Scan this page</b> in the CV Tailor extension, or paste links on the <a href="#" id="toScout">Job search</a> page.</div>`;
+      <ol style="text-align:left;margin:10px 0 0;padding-left:20px;line-height:1.7">
+        <li>Click the <b>CV Tailor</b> icon in Chrome's toolbar (puzzle piece 🧩 → pin it).</li>
+        <li>Click <b>LinkedIn</b>, <b>Indeed</b> or <b>Rozee.pk</b> there to search for your jobs.</li>
+        <li>On the results page, click the icon again → <b>Find jobs on this page</b>.</li></ol>
+      <div style="margin-top:10px">Jobs that fit you appear here. Or paste job links on the <a href="#" id="toScout">Job search</a> page.</div></div>`;
     const a = $('toScout'); if (a) a.onclick = e => { e.preventDefault(); document.querySelector('nav button[data-view=scout]').click(); };
     return;
   }
@@ -1115,7 +1119,19 @@ $('buildProfile').onclick = async () => {
   finally { b.disabled = false; }
 };
 setInterval(() => { if (!$('viewScout').classList.contains('hidden') && !document.hidden) loadStatus(); }, 8000);
-if (location.hash === '#inbox') setSide('inbox');
+// Links from the extension: #inbox opens the job list, #job=ID opens that job.
+function openFromHash() {
+  const h = location.hash;
+  if (h === '#inbox' || h.startsWith('#job=')) {
+    document.querySelector('nav button[data-view=tailor]').click();
+    setSide('inbox');
+  }
+  const m = h.match(/^#job=(\d+)/);
+  if (m) setTimeout(async () => { for (let i = 0; !TOKEN && i < 25; i++) await new Promise(r => setTimeout(r, 200)); selJob = null; await selectJob(+m[1]);
+    const el = document.querySelector(`.jc[data-jid="${m[1]}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 400);
+}
+openFromHash();
+window.addEventListener('hashchange', openFromHash);
 if (location.hash === '#scout') setTimeout(() => document.querySelector('nav button[data-view=scout]').click(), 300);
 
 // ---------- Setup wizard (first run, or the gear button)

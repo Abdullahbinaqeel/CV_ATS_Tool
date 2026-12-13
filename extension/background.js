@@ -190,8 +190,30 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   return false;
 });
 
+// Links pasted into CV Tailor are read by themselves once you allowed "any site" (one try per link, so a page
+// that cannot be read never loops). Without that permission they wait for the "Read them now" button.
+async function autoReadWaiting() {
+  try {
+    const { queue = [], readPaused, autoTried = {} } = await store.get(['queue', 'readPaused', 'autoTried']);
+    if (readPaused || queue.length) return;
+    if (!(await chrome.permissions.contains({ origins: ['https://*/*', 'http://*/*'] }))) return;
+    const s = await settings();
+    if (s.scan.paused) return;
+    const { jobs } = await api('/api/scout/needs-page?limit=' + (s.scan.max_per_scan || 40));
+    const fresh = jobs.filter(j => !autoTried[j.url]);
+    if (!fresh.length) return;
+    fresh.forEach(j => { autoTried[j.url] = Date.now(); });
+    const keep = Object.entries(autoTried).sort((a, b) => b[1] - a[1]).slice(0, 2000);
+    await store.set({ autoTried: Object.fromEntries(keep),
+                      scan: { at: new Date().toLocaleTimeString(), found: 0, added: 0, toRead: fresh.length, read: 0, failed: 0 } });
+    await enqueue(fresh);
+  } catch (_) {}
+}
+chrome.permissions.onAdded.addListener(() => autoReadWaiting());
+
 chrome.alarms.create('badge', { periodInMinutes: 1 });
-chrome.alarms.onAlarm.addListener(a => { if (a.name === 'badge') { updateBadge(); runQueue(); } });
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'badge') { updateBadge(); runQueue(); autoReadWaiting(); } });
 chrome.runtime.onStartup.addListener(() => { updateBadge(); runQueue(); });
 chrome.runtime.onInstalled.addListener(() => { updateBadge(); });
 runQueue();     // resume a queue left over from before the worker restarted
+autoReadWaiting();

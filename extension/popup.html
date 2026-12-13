@@ -8,46 +8,62 @@
   <header>
     <img src="icons/icon48.png" alt="">
     <div><b>CV Tailor</b><small>Job Scout</small></div>
-    <span id="dot" class="dot" title="Server status"></span>
+    <span id="state" class="state">…</span>
   </header>
 
-  <div id="offline" class="box warn hidden">CV Tailor is not running. Double-click <b>start.bat</b> in the cv-tailor folder, then reopen this. If it runs on another address, set it under <b>Connection</b> below.</div>
+  <div id="offline" class="box warn hidden"><b>CV Tailor is not running.</b><br>Double-click <b>start.bat</b> in the cv-tailor folder, keep its window open, then click this icon again.</div>
 
-  <section id="main">
-    <div id="setupBox" class="box warn hidden">Finish the quick setup in CV Tailor first (your CV, profile links and job preferences), so jobs can be judged against you.
-      <button id="setupLink" class="ghost" style="width:100%;margin-top:8px">Open setup</button></div>
-    <button id="scanBtn" class="primary">Scan this page</button>
-    <div class="note" id="scanNote">Open a job search page on LinkedIn, Indeed or Rozee.pk, or any job posting.</div>
-    <div class="row">
-      <button id="waitBtn" class="ghost">Read waiting pages <span id="waitN"></span></button>
-      <button id="inboxBtn" class="ghost">Open inbox</button>
+  <section id="main" class="hidden">
+    <div id="setupBox" class="box warn hidden"><b>One step left:</b> finish the short setup (your CV and the jobs you want) so jobs can be matched to you.
+      <button id="setupLink" class="primary" style="margin-top:8px">Finish setup</button></div>
+
+    <div class="hero">
+      <div class="big" id="bigLine">No jobs yet</div>
+      <div class="note" id="smallLine"></div>
     </div>
-    <div id="prog" class="box hidden"></div>
 
-    <div class="stat" id="counts"></div>
+    <button id="scanBtn" class="primary">Find jobs on this page</button>
+    <div class="note" id="scanNote"></div>
+
+    <div class="sect">Or search for jobs on</div>
+    <div class="row sites">
+      <button class="ghost" data-site="linkedin">LinkedIn</button>
+      <button class="ghost" data-site="indeed">Indeed</button>
+      <button class="ghost" data-site="rozee">Rozee.pk</button>
+    </div>
+    <div class="note" id="searchFor"></div>
+
+    <div id="waitBox" class="box hidden"><span id="waitTxt"></span>
+      <button id="waitBtn" class="ghost" style="margin-top:8px;width:100%">Read them now</button></div>
+    <div id="prog" class="box hidden"></div>
     <div id="warn"></div>
 
-    <div class="row">
-      <label class="chk"><input type="checkbox" id="pauseScreen"> Pause screening</label>
-      <label class="chk"><input type="checkbox" id="pauseRead"> Pause page reading</label>
+    <div id="topWrap" class="hidden">
+      <div class="sect">Best jobs for you</div>
+      <div id="top"></div>
     </div>
+    <button id="inboxBtn" class="ghost wide">Open all my jobs in CV Tailor</button>
 
     <details id="filters">
-      <summary>Filters &amp; AI engines <small>(shared with CV Tailor)</small></summary>
+      <summary>What jobs do I want?</summary>
       <div id="form"></div>
       <button id="saveBtn" class="primary">Save</button>
       <div class="note" id="saveNote"></div>
+      <button id="moreBtn" class="link">More filters and AI engines →</button>
     </details>
-
   </section>
 
-  <details id="conn">
-    <summary>Connection</summary>
-    <label class="lbl">CV Tailor address</label>
+  <footer>
+    <label class="chk" id="pauseWrap"><input type="checkbox" id="pause"> Pause</label>
+    <span class="sp"></span>
+    <button class="link" id="connBtn">Connection</button>
+  </footer>
+  <div id="conn" class="box hidden">
+    <label class="lbl" style="margin-top:0">CV Tailor address</label>
     <input type="text" id="server" placeholder="http://127.0.0.1:8765">
-    <button id="serverBtn" class="ghost">Save &amp; reconnect</button>
-    <div class="note">The extension only talks to CV Tailor on your own computer. It never clicks Apply or fills forms.</div>
-  </details>
+    <button id="serverBtn" class="ghost" style="margin-top:8px;width:100%">Save &amp; reconnect</button>
+    <div class="note">Only change this if CV Tailor runs on a different address. The extension only talks to CV Tailor on your own computer and never clicks Apply or fills forms.</div>
+  </div>
   <script src="popup.js"></script>
 </body>
 </html>

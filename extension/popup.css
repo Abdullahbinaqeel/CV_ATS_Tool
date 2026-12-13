@@ -28,3 +28,25 @@ input[type=text], select { width:100%; background:#080b10; color:var(--ink); bor
 .hidden { display:none !important; }
 details .primary { margin-top:12px; }
 details .ghost { margin-top:8px; width:100%; }
+.state { margin-left:auto; font-size:11px; font-weight:600; padding:3px 9px; border-radius:20px; background:var(--soft); color:var(--mute); border:1px solid var(--line); }
+.state.on { color:var(--green); border-color:#1d4a30; background:#0b1a12; }
+.state.off { color:var(--red); border-color:#4d1d22; background:#1f0b0e; }
+.state.paused { color:var(--amber); border-color:#4d3c19; background:#211a0b; }
+.hero { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-bottom:10px; }
+.hero .big { font-size:16px; font-weight:700; } .hero .note { margin-top:3px; }
+.sect { margin:14px 0 6px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); font-weight:600; }
+.sites button { padding:8px 6px; }
+.wide { width:100%; margin-top:10px; }
+.job { display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-top:6px; cursor:pointer; }
+.job:hover { border-color:var(--acc2); }
+.job > div { flex:1; min-width:0; }
+.job .jt { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.job .jm { color:var(--mute); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fit { font-weight:700; font-size:13px; color:var(--amber); }
+.fit.hi { color:var(--green); }
+.link { background:none; padding:4px 0; color:var(--acc2); font-weight:600; font-size:12px; }
+.link:hover { text-decoration:underline; }
+details .link { margin-top:8px; }
+footer { display:flex; align-items:center; margin-top:12px; padding-top:8px; border-top:1px solid var(--line); }
+.sp { flex:1; }
+button.primary:disabled { cursor:not-allowed; }
