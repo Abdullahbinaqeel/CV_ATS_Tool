@@ -173,7 +173,7 @@ $('waitBtn').onclick = async () => {
 };
 $('setupLink').onclick = () => openApp('#setup');
 $('inboxBtn').onclick = () => openApp('#inbox');
-$('moreBtn').onclick = () => openApp('#scout');
+$('moreBtn').onclick = () => openApp('#settings');
 $('pause').onchange = async () => {
   const on = $('pause').checked;
   await chrome.storage.local.set({ readPaused: on });

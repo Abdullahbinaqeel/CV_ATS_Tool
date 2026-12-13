@@ -47,6 +47,19 @@
   nav { margin-left:auto; display:flex; gap:4px; }
   nav button { background:none; color:var(--mute); padding:8px 14px; border-radius:8px; }
   nav button.on { background:var(--navon); color:var(--acc); }
+  #viewSettings, #viewScout { grid-template-columns:1fr 1fr; }
+  details.more { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
+  details.more > summary { cursor:pointer; font-weight:600; font-size:13px; color:var(--acc); }
+  .howto { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin:6px 0 14px; }
+  .howto > div { background:var(--soft2); border-radius:10px; padding:12px 14px; }
+  .howto .note { margin-top:4px; }
+  .sitebtns { display:flex; gap:6px; margin-top:10px; flex-wrap:wrap; }
+  .sitebtns button { padding:7px 12px; }
+  .howto button, .nextsteps button { background:var(--card); border:1px solid var(--line); }
+  .howto button:hover, .nextsteps button:hover:not(:disabled) { border-color:var(--acc); }
+  #viewSettings > .card, #viewScout > .card { margin-top:0; }
+  .nextsteps { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:10px 0 4px; padding:10px 12px; border-radius:10px; background:var(--soft2); font-size:13px; }
+  @media (max-width: 1000px) { .howto, #viewSettings, #viewScout { grid-template-columns:1fr; } }
   .iconbtn { background:var(--soft2); color:var(--ink); width:38px; height:38px; padding:0; border-radius:10px; font-size:17px; display:grid; place-items:center; }
   .iconbtn:hover { background:var(--soft3); }
   body.collapsed #viewTailor { grid-template-columns:1fr; }
@@ -179,7 +192,7 @@
   .toprow { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
   .toprow h2 { margin:0; } .toprow .sp { margin-left:auto; }
   .small { padding:6px 10px !important; font-size:12px !important; }
-  #viewScout { grid-template-columns:1fr 1fr; } #viewScout .full { grid-column:1 / -1; }
+  #viewScout { grid-template-columns:1fr 1fr; } #viewScout .full, #viewSettings .full { grid-column:1 / -1; }
   @media (max-width:1100px) { #viewScout { grid-template-columns:1fr; } .grid2 { grid-template-columns:1fr; } }
   .setup { max-width:820px; width:100%; margin:10px auto 40px; padding:26px 30px; }
   .wt { font-size:22px; text-transform:none; letter-spacing:0; color:var(--ink); margin:6px 0 8px; }
@@ -202,22 +215,22 @@
   <button class="iconbtn" id="sideBtn" title="Show / hide the input panel"></button>
   <img src="/static/logo.svg" alt="">
   <h1>CV Tailor</h1><span class="sub">Tailor your CV to any job. Keeps your formatting, stays honest.</span>
-  <nav><button class="on" data-view="tailor">Tailor</button><button data-view="scout">Job search</button><button data-view="apps">My applications <span id="appCount"></span></button></nav>
+  <nav><button data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Job filters, your profile, AI engines">Settings</button></nav>
   <div class="palwrap" id="palWrap">
     <button class="iconbtn" id="palBtn" title="Border colour (dark mode)"></button>
     <div class="palette hidden" id="palette"><div class="pt">Box border colour</div><div class="swatches" id="swatches"></div></div>
   </div>
-  <button class="iconbtn" id="setupBtn" title="Setup: CV, profile, preferences, AI engines, extension"></button>
+  <button class="iconbtn hidden" id="setupBtn" title="Setup guide"></button>
   <button class="iconbtn" id="themeBtn" title="Light / dark theme"></button>
 </header>
 
 <main id="viewTailor">
   <section id="sidebar">
-    <div class="seg wide" id="sideSeg"><button data-s="inbox">Job inbox <span id="inboxCount"></span></button><button data-s="manual" class="on">Manual</button></div>
+    <div class="seg wide hidden" id="sideSeg"><button data-s="inbox">Job inbox <span id="inboxCount"></span></button><button data-s="manual" class="on">Manual</button></div>
     <div class="card" id="inboxPane">
       <div class="toprow"><h2>Jobs that fit you</h2><span class="sp"></span>
         <label class="note" style="margin:0"><input type="checkbox" id="hideApplied" checked> Hide applied</label>
-        <button class="link" id="inboxRefresh">Refresh</button></div>
+        <button class="link hidden" id="inboxRefresh">Refresh</button><button class="link" id="findMore" style="margin-left:10px">+ Find more</button></div>
       <div class="note" id="inboxInfo" style="margin:0 0 8px"></div>
       <div class="jobl" id="inboxList"></div>
     </div>
@@ -254,8 +267,11 @@
     </div>
     </div>
     <div class="card" id="optionsCard">
-      <h2>3 · Options</h2>
-      <label class="lbl" style="margin-top:0">AI model</label>
+      <h2 id="makeTitle">3 · Make it</h2>
+      <label class="lbl" style="margin-top:0">Anything to add? (optional)</label>
+      <textarea id="notes" rows="2" placeholder="e.g. Emphasise leadership. I'm open to relocating."></textarea>
+      <details class="more"><summary>More options</summary>
+      <label class="lbl">AI model</label>
       <select id="model">
         <optgroup label="Claude Code (your Claude login)" id="ogClaude">
           <option value="">Claude (Claude Code default)</option>
@@ -269,8 +285,7 @@
       <div id="lengthBox"><label class="lbl">Length (template only)</label>
         <select id="pages"><option value="1 page">1 page</option><option value="2 pages" selected>2 pages</option><option value="the same as the original">Same as original</option></select></div>
       <label class="radio" style="margin-top:10px"><input type="checkbox" id="useProfile" checked><span>Use my profile knowledge <small id="profileNote">GitHub, portfolio and notes: proven skills the CV doesn't show yet can be added.</small></span></label>
-      <label class="lbl">Extra instructions (optional)</label>
-      <textarea id="notes" rows="2" placeholder="e.g. Emphasise leadership. I'm open to relocating."></textarea>
+      </details>
       <button class="primary" id="go">Tailor my CV</button>
       <div class="err" id="err"></div>
     </div>
@@ -293,6 +308,11 @@
             <option value="interview">Interview</option><option value="offer">Offer</option><option value="rejected">Rejected</option>
           </select>
         </div>
+        <div class="nextsteps"><b>Next:</b>
+          <button class="ghost small" id="nsPdf">1 · Download CV (PDF)</button>
+          <button class="ghost small" id="nsWord">or Word</button>
+          <button class="ghost small" id="nsKit">2 · Cover letter &amp; messages</button>
+          <button class="ghost small" id="nsApplied">3 · Mark as applied</button></div>
         <div class="tabs">
           <button class="tab on" data-tab="ov">Overview</button>
           <button class="tab" data-tab="cv">Tailored CV</button>
@@ -394,45 +414,61 @@
 
 <main id="viewScout" class="hidden">
   <div class="card full">
-    <div class="toprow"><h2>Job search</h2><span class="note" style="margin:0" id="scoutLine"></span><span class="sp"></span>
+    <div class="toprow"><h2>Find jobs</h2><span class="note" style="margin:0" id="scoutLine"></span><span class="sp"></span>
       <button class="ghost small" id="pauseBtn">Pause</button>
-      <button class="ghost small" id="rescreenAll" title="Run the filters and screening again on every job (after changing filters or your profile)">Re-screen all</button></div>
-    <div class="stat" id="scoutCounts"></div>
+      <button class="ghost small" id="rescreenAll" title="Check every job again (after you change your filters or profile)">Check all again</button></div>
     <div id="scoutWarn"></div>
-    <label class="lbl">Add job links by hand (one or many, any site)</label>
+    <div class="howto">
+      <div><b>1. Search a job site</b><div class="note">Opens a search for the jobs in your Settings.</div>
+        <div class="sitebtns"><button class="ghost" data-site="linkedin">LinkedIn</button><button class="ghost" data-site="indeed">Indeed</button><button class="ghost" data-site="rozee">Rozee.pk</button></div>
+        <div class="note" id="searchFor"></div></div>
+      <div><b>2. Click the CV Tailor icon in Chrome</b><div class="note">On the results page, click the extension icon (puzzle piece 🧩 if it isn't pinned), then <b>Find jobs on this page</b>.</div></div>
+      <div><b>3. See your matches</b><div class="note">Every job is checked against your CV. The ones that fit appear under <a href="#" id="toInbox">Jobs for you</a>.</div></div>
+    </div>
+    <div class="stat" id="scoutCounts"></div>
+    <label class="lbl">Or paste job links (one per line, any site)</label>
     <div class="refine" style="margin-top:0"><textarea id="bulkLinks" rows="2" placeholder="Paste LinkedIn / Indeed / Rozee / any job links, one per line"></textarea><button class="ghost" id="bulkBtn">Add</button></div>
     <div class="note" id="bulkNote"></div>
   </div>
 
+
+  <div class="card full">
+    <div class="toprow"><h2>Every job found</h2><span class="sp"></span>
+      <select id="stateFilter" style="width:auto"><option value="">Show all</option></select>
+      <button class="link" id="allRefresh">Refresh</button></div>
+    <table><thead><tr><th>Found</th><th>Job</th><th>Company</th><th>Result</th><th>Fit</th><th></th></tr></thead><tbody id="allJobs"></tbody></table>
+    <div class="note" id="allEmpty"></div>
+  </div>
+</main>
+
+<main id="viewSettings" class="hidden">
   <div class="card">
-    <div class="toprow"><h2>Filters</h2><span class="note" style="margin:0">Shared with the Chrome extension</span></div>
+    <div class="toprow"><h2>Which jobs do you want?</h2></div>
+    <div class="note" style="margin:0 0 4px">Jobs that don't match these are hidden. The Chrome extension uses the same settings.</div>
     <div class="grid2" id="prefForm"></div>
-    <h3>AI engines</h3>
-    <div class="grid2" id="engForm"></div>
-    <button class="primary" id="saveSettings" style="margin-top:12px">Save filters</button>
+    <details class="more"><summary>More filters</summary><div class="grid2" id="prefAdv"></div></details>
+    <details class="more"><summary>AI engines (which AI checks jobs and writes your CV)</summary><div class="grid2" id="engForm"></div></details>
+    <button class="primary" id="saveSettings" style="margin-top:12px">Save</button>
     <div class="note" id="settingsNote"></div>
   </div>
 
   <div class="card">
-    <div class="toprow"><h2>Your profile (AI knowledge)</h2><span class="sp"></span><span class="note" style="margin:0" id="profVer"></span></div>
-    <div class="note" style="margin:0 0 6px">Your saved CV plus these sources become a skill evidence map. Screening uses it to judge fit, and tailoring may add proven skills/projects your CV doesn't show yet.</div>
+    <div class="toprow"><h2>About you</h2><span class="sp"></span><span class="note" style="margin:0" id="profVer"></span></div>
+    <div class="note" style="margin:0 0 6px">Your CV plus these links tell the AI what you can really do. It is used to judge which jobs fit you, and to add proven skills your CV doesn't mention yet.</div>
     <label class="lbl">GitHub username</label><input type="text" id="pGithub" placeholder="your-username">
     <label class="lbl">Portfolio website</label><input type="text" id="pPortfolio" placeholder="https://...">
     <label class="lbl">LinkedIn profile text <small class="note">(LinkedIn blocks automatic reading: open your profile, select all, paste)</small></label>
     <textarea id="pLinkedin" rows="3" placeholder="Paste your LinkedIn About / Experience / Skills text"></textarea>
     <label class="lbl">Extra true facts not in your CV</label>
     <textarea id="pNotes" rows="3" placeholder="e.g. Freelance: built a Shopify app for 3 clients (2024). AWS Cloud Practitioner (2025)."></textarea>
-    <button class="primary" id="buildProfile">Build / refresh my profile</button>
+    <button class="primary" id="buildProfile">Update my profile</button>
     <div class="note" id="profStep"></div>
     <div id="profView"></div>
   </div>
-
   <div class="card full">
-    <div class="toprow"><h2>All scanned jobs</h2><span class="sp"></span>
-      <select id="stateFilter" style="width:auto"><option value="">All states</option></select>
-      <button class="link" id="allRefresh">Refresh</button></div>
-    <table><thead><tr><th>Seen</th><th>Job</th><th>Company</th><th>State</th><th>Fit</th><th>Priority</th><th></th></tr></thead><tbody id="allJobs"></tbody></table>
-    <div class="note" id="allEmpty"></div>
+    <div class="toprow"><h2>Setup guide</h2></div>
+    <div class="note" style="margin:0 0 10px">Walks you through your CV, profile, job filters, AI engines and the Chrome extension, step by step.</div>
+    <button class="ghost" id="rerunSetup">Run the setup guide again</button>
   </div>
 </main>
 
@@ -482,14 +518,23 @@ async function post(url, body) {
 function showErr(msg) { $('err').textContent = msg; $('err').style.display = msg ? 'block' : 'none'; }
 
 // ---------- navigation
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-  $('viewTailor').classList.toggle('hidden', b.dataset.view !== 'tailor');
-  $('viewApps').classList.toggle('hidden', b.dataset.view !== 'apps');
-  $('viewScout').classList.toggle('hidden', b.dataset.view !== 'scout');
-  if (b.dataset.view === 'apps') loadApps();
-  if (b.dataset.view === 'scout') loadScout();
-});
+// One function opens a page. "Jobs for you" and "Tailor a CV" are the same page with a different left panel.
+let curView = 'tailor';
+function markNav() {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on',
+    x.dataset.view === curView && (!x.dataset.side || x.dataset.side === sideMode)));
+}
+function goView(v, side) {
+  curView = v;
+  ['tailor', 'apps', 'scout', 'settings'].forEach(k => $('view' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== v));
+  if (side) setSide(side);
+  markNav();
+  if (v === 'apps') loadApps();
+  if (v === 'scout') loadScout();
+  if (v === 'settings') loadSettingsView();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => goView(b.dataset.view, b.dataset.side));
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
   document.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== t.dataset.tab));
@@ -682,8 +727,18 @@ $('kitBtn').onclick = async () => {
 $('status').onchange = async () => {
   if (!current) return;
   await post('/api/run-status', current.folder ? { folder: current.folder, status: $('status').value } : { run_id: current.run_id, status: $('status').value });
-  current.status = $('status').value; refreshCount(); loadInbox();
+  current.status = $('status').value; refreshCount(); loadInbox(); drawApplied();
 };
+// "Next steps" bar under the job title
+function drawApplied() {
+  const st = $('status').value;
+  $('nsApplied').textContent = st === 'not_applied' ? '3 · Mark as applied' : '✓ ' + $('status').selectedOptions[0].textContent;
+  $('nsApplied').disabled = st !== 'not_applied';
+}
+$('nsPdf').onclick = () => $('dlPdf').click();
+$('nsWord').onclick = () => $('dlDocx').click();
+$('nsKit').onclick = () => { document.querySelector('.tab[data-tab=kit]').click(); $('results').scrollIntoView({ behavior: 'smooth' }); };
+$('nsApplied').onclick = () => { $('status').value = 'applied'; $('status').onchange(); };
 
 // ---------- rendering
 function kwRegex(kws) {
@@ -704,7 +759,7 @@ function render(res, tab) {
   $('results').classList.remove('hidden'); $('emptyCard').classList.add('hidden');
   $('role').textContent = [d.job_title, d.company].filter(Boolean).join(' · ') || 'Tailored CV';
   $('runMeta').textContent = `Version ${res.version} · ${res.updated} · ${d.engine || ''} · ${res.mode === 'docx' ? (res.converted ? 'converted from PDF' : 'your Word formatting') : 'clean ATS template'}`;
-  $('status').value = res.status || 'not_applied';
+  $('status').value = res.status || 'not_applied'; drawApplied();
   $('postingLink').classList.toggle('hidden', !/^https?:/.test(res.jd_url || ''));
   if (res.jd_url) $('postingLink').href = res.jd_url;
 
@@ -742,6 +797,7 @@ function render(res, tab) {
   $('convNote').classList.toggle('hidden', !res.converted);
   const dl = (el, url) => { el.classList.toggle('hidden', !url); if (url) el.href = url + '?download=1'; };
   dl($('dlPdf'), res.pdf_url); dl($('dlDocx'), res.docx_url); dl($('dlTxt'), res.txt_url);
+  $('nsPdf').classList.toggle('hidden', !res.pdf_url); $('nsWord').classList.toggle('hidden', !res.docx_url);
   $('hlBox').classList.toggle('hidden', !res.preview_url);
   document.querySelector('#viewSeg [data-v=original]').classList.toggle('hidden', !res.original_pdf_url);
   document.querySelector('#viewSeg [data-v=both]').classList.toggle('hidden', !res.original_pdf_url);
@@ -835,7 +891,7 @@ async function loadApps() {
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = async () => {
     const res = await (await fetch('/api/app/' + encodeURIComponent(b.dataset.open))).json();
     if (res.error) return;
-    document.querySelector('nav button[data-view=tailor]').click();
+    goView('tailor');
     render(res, 'ov');
     $('jdText').value = res.jd_text || ''; $('jdUrl').value = res.jd_url || '';
   });
@@ -852,7 +908,7 @@ function setCollapsed(on) {
   $('sideBtn').title = on ? 'Show the input panel' : 'Hide the input panel';
 }
 $('sideBtn').onclick = () => {
-  if ($('viewTailor').classList.contains('hidden')) document.querySelector('nav button[data-view=tailor]').click();
+  if ($('viewTailor').classList.contains('hidden')) goView('tailor');
   setCollapsed(!document.body.classList.contains('collapsed'));
 };
 setCollapsed(localStorage.getItem('cvt-collapsed') === '1');
@@ -892,6 +948,9 @@ function setSide(m) {
   document.querySelectorAll('#sideSeg button').forEach(b => b.classList.toggle('on', b.dataset.s === m));
   $('inboxPane').classList.toggle('hidden', m !== 'inbox'); $('manualPane').classList.toggle('hidden', m !== 'manual');
   $('go').textContent = m === 'inbox' ? 'Tailor CV for this job' : 'Tailor my CV';
+  if (m === 'manual') $('optionsCard').classList.remove('hidden');
+  $('makeTitle').textContent = m === 'inbox' ? 'Tailor your CV for the selected job' : '3 · Make it';
+  if (typeof markNav === 'function') markNav();
   if (m === 'inbox') loadInbox();
 }
 document.querySelectorAll('#sideSeg button').forEach(b => b.onclick = () => setSide(b.dataset.s));
@@ -905,10 +964,10 @@ async function loadInbox() {
     const c = r.counts, pending = (c.queued || 0) + (c.processing || 0) + (c.needs_page || 0);
     const fresh = inboxJobs.filter(j => j.state === 'shortlisted').length;
     $('inboxCount').textContent = fresh ? `(${fresh})` : '';
+    $('navInbox').textContent = fresh ? `(${fresh})` : '';
     const thr = SETTINGS ? SETTINGS.prefs.threshold : 70;
-    $('inboxInfo').innerHTML = `Jobs with fit ≥ ${thr}%, best first (fit × how new × how few applicants).` +
-      (pending ? ` <b>${pending} still being screened…</b>` : '') +
-      (c.error ? ` <span style="color:var(--red)">${c.error} failed: see Job search.</span>` : '');
+    $('inboxInfo').innerHTML = `Jobs that fit you ${thr}% or more, best first. Click one to see why, then tailor your CV.` +
+      (pending ? ` <b>${pending} still being checked…</b>` : '');
     if (selJob && !inboxJobs.some(j => j.id === selJob.id)) selJob = null;
     drawInbox();
   } catch (e) { $('inboxInfo').textContent = 'Could not load the inbox: ' + e.message; }
@@ -916,14 +975,15 @@ async function loadInbox() {
 function drawInbox() {
   const hide = $('hideApplied').checked;
   const jobs = inboxJobs.filter(j => !(hide && j.app_status && j.app_status !== 'not_applied'));
+  $('optionsCard').classList.toggle('hidden', sideMode === 'inbox' && !jobs.length);
   if (!jobs.length) {
     $('inboxList').innerHTML = `<div class="empty" style="padding:30px 10px;font-size:13px"><b style="font-size:15px">No matching jobs yet</b>
       <ol style="text-align:left;margin:10px 0 0;padding-left:20px;line-height:1.7">
         <li>Click the <b>CV Tailor</b> icon in Chrome's toolbar (puzzle piece 🧩 → pin it).</li>
         <li>Click <b>LinkedIn</b>, <b>Indeed</b> or <b>Rozee.pk</b> there to search for your jobs.</li>
         <li>On the results page, click the icon again → <b>Find jobs on this page</b>.</li></ol>
-      <div style="margin-top:10px">Jobs that fit you appear here. Or paste job links on the <a href="#" id="toScout">Job search</a> page.</div></div>`;
-    const a = $('toScout'); if (a) a.onclick = e => { e.preventDefault(); document.querySelector('nav button[data-view=scout]').click(); };
+      <div style="margin-top:10px">Jobs that fit you appear here. Or paste job links on the <a href="#" id="toScout">Find jobs</a> page.</div></div>`;
+    const a = $('toScout'); if (a) a.onclick = e => { e.preventDefault(); goView('scout'); };
     return;
   }
   $('inboxList').innerHTML = jobs.map(j => `<div class="jc ${selJob && selJob.id === j.id ? 'on' : ''}" data-jid="${j.id}">
@@ -969,13 +1029,13 @@ setInterval(() => { if (sideMode === 'inbox' && !document.hidden && !$('viewTail
 
 // ---------- Job search page
 const PREF_FIELDS = [
-  ['prefs.title_keywords', 'Job title must contain one of', 'list', 'Comma separated. Empty = any title.'],
+  ['prefs.title_keywords', 'Job titles you want', 'list', 'Comma separated, e.g. AI Engineer, Backend Developer. Empty = any title.'],
   ['prefs.exclude_title_words', 'Skip titles containing', 'list', 'Seniority words above your level. Remove a word to see those jobs.'],
   ['prefs.locations', 'Locations you accept', 'list', 'Add "Remote" to accept remote jobs anywhere.'],
-  ['prefs.work_modes', 'Work modes', 'modes'],
+  ['prefs.work_modes', 'Work type', 'modes'],
   ['prefs.years_experience', 'Your real years of experience', 'number'],
   ['prefs.years_slack', 'Also show jobs asking up to N more years', 'number'],
-  ['prefs.threshold', 'Inbox: minimum job fit %', 'number'],
+  ['prefs.threshold', 'Show jobs that fit me at least (%)', 'number', '70 is a good start.'],
   ['prefs.deep_min', 'Deep-check jobs with fit ≥ %', 'number'],
   ['prefs.max_age_days', 'Skip jobs older than (days)', 'number'],
   ['scan.max_per_scan', 'Max jobs opened per scan', 'number'],
@@ -1005,8 +1065,10 @@ function engineOptions(sel) {
   return `<optgroup label="Claude Code">${cl.map(([v, l]) => `<option value="${v}" ${claude ? '' : 'disabled'} ${v === sel ? 'selected' : ''}>${l}</option>`).join('')}</optgroup>
     <optgroup label="API keys from .env">${provs.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.label)}${p.available ? ' · ' + esc(p.model) : ' (no key: add ' + esc(p.key) + ')'}</option>`).join('')}</optgroup>`;
 }
+const BASIC_PREFS = ['prefs.title_keywords', 'prefs.locations', 'prefs.work_modes', 'prefs.years_experience', 'prefs.threshold'];
 function drawSettings() {
-  $('prefForm').innerHTML = PREF_FIELDS.map(f => fieldHtml(f)).join('');
+  $('prefForm').innerHTML = PREF_FIELDS.filter(f => BASIC_PREFS.includes(f[0])).map(f => fieldHtml(f)).join('');
+  $('prefAdv').innerHTML = PREF_FIELDS.filter(f => !BASIC_PREFS.includes(f[0])).map(f => fieldHtml(f)).join('');
   $('engForm').innerHTML = ENG_FIELDS.map(([path, label]) => `<div><label class="lbl">${label}</label><select id="${fid(path)}">${engineOptions(getP(SETTINGS, path))}</select></div>`).join('') +
     `<div class="full note">If an engine has no key, hits a rate limit or fails, the next available one is used automatically.</div>`;
 }
@@ -1027,34 +1089,71 @@ $('saveSettings').onclick = async () => {
     const r = await post('/api/settings', { patch: readSettings() });
     SETTINGS = r.settings; ST.settings = SETTINGS; drawSettings();
     const ev = r.reevaluated;
-    $('settingsNote').textContent = 'Saved (the extension uses the same filters).' + (ev ? ` Scanned jobs re-checked at once: ${ev.shortlisted} in inbox, ${ev.low_fit} low fit, ${ev.filtered} filtered` + (ev.queued ? `, ${ev.queued} now pass the filters and are being screened.` : '.') : '');
-    loadInbox(); loadAllJobs(); loadStatus();
+    $('settingsNote').textContent = 'Saved.' + (ev ? ` Your jobs were checked again: ${ev.shortlisted} fit you` + (ev.queued ? `, ${ev.queued} more are being checked.` : '.') : '');
+    loadInbox();
     modelsBuilt = false; buildModels(ST);
   } catch (e) { $('settingsNote').textContent = e.message; }
 };
-const STATE_LABEL = { needs_page:'Waiting for page', queued:'Queued', processing:'Screening…', filtered:'Filtered out', duplicate:'Duplicate',
-  low_fit:'Low fit', shortlisted:'In inbox', tailored:'CV tailored', skipped:'Skipped', error:'Error' };
+const STATE_LABEL = { needs_page:'Waiting to be read', queued:'Waiting to be checked', processing:'Checking…', filtered:"Didn't match filters", duplicate:'Duplicate',
+  low_fit:'Low fit', shortlisted:'Fits you', tailored:'CV made', skipped:'Not for me', error:"Couldn't read" };
 const STATE_PILL = { needs_page:'info', queued:'info', processing:'info', filtered:'not_applied', duplicate:'not_applied', low_fit:'partial',
   shortlisted:'met', tailored:'applied', skipped:'not_applied', error:'fail' };
 async function loadScout() {
   if (!SETTINGS) await loadState(false);
-  drawSettings();
-  loadStatus(); loadProfile(); loadAllJobs();
+  drawSearchFor();
+  loadStatus(); loadAllJobs();
 }
+async function loadSettingsView() {
+  if (!SETTINGS) await loadState(false);
+  drawSettings(); loadProfile();
+}
+// One-click job searches built from your filters (same as the extension's buttons).
+function searchTerms() {
+  const pr = (SETTINGS && SETTINGS.prefs) || {};
+  const kws = (pr.title_keywords || []).filter(Boolean);
+  const locs = (pr.locations || []).filter(l => l && !/^remote$/i.test(l.trim()));
+  const modes = pr.work_modes || [];
+  const days = Math.min(Math.max(+pr.max_age_days || 14, 1), 30);
+  return { kws, kw: kws[0] || '', loc: locs[0] || (modes.length === 1 && modes[0] === 'remote' ? 'Remote' : ''), modes, days, all: pr.locations || [] };
+}
+function searchUrl(site) {
+  const t = searchTerms(), e = encodeURIComponent;
+  if (site === 'linkedin') {
+    const q = t.kws.slice(0, 3).map(k => `"${k}"`).join(' OR ');
+    const wt = t.modes.map(m => ({ onsite: 1, remote: 2, hybrid: 3 })[m]).filter(Boolean).join(',');
+    return `https://www.linkedin.com/jobs/search/?keywords=${e(q)}` + (t.loc && t.loc !== 'Remote' ? `&location=${e(t.loc)}` : '') +
+      (wt && t.modes.length < 3 ? `&f_WT=${e(wt)}` : '') + `&f_TPR=r${t.days * 86400}`;
+  }
+  if (site === 'indeed') {
+    const pk = /pakistan|lahore|karachi|islamabad|rawalpindi|faisalabad|multan|peshawar/i.test(t.all.join(' '));
+    const age = [1, 3, 7, 14].find(d => d >= t.days) || 14;
+    return `https://${pk ? 'pk' : 'www'}.indeed.com/jobs?q=${e(t.kw)}` + (t.loc ? `&l=${e(t.loc)}` : '') + `&fromage=${age}`;
+  }
+  return t.kw ? `https://www.rozee.pk/job/jsearch/q/${e(t.kw.toLowerCase())}` : 'https://www.rozee.pk/jobs';
+}
+function drawSearchFor() {
+  const t = searchTerms();
+  $('searchFor').innerHTML = t.kw ? `Searches for: ${esc(t.kws.slice(0, 3).join(', '))}${t.loc ? ' · ' + esc(t.loc) : ''} · <a href="#" class="toSettings">change</a>`
+    : 'Set the job titles you want in <a href="#" class="toSettings">Settings</a> first.';
+  document.querySelectorAll('.toSettings').forEach(a => a.onclick = ev => { ev.preventDefault(); goView('settings'); });
+}
+document.querySelectorAll('[data-site]').forEach(b => b.onclick = () => window.open(searchUrl(b.dataset.site), '_blank', 'noopener'));
+$('toInbox').onclick = e => { e.preventDefault(); goView('tailor', 'inbox'); };
+$('findMore').onclick = () => goView('scout');
+$('rerunSetup').onclick = () => openSetup();
 async function loadStatus() {
   try {
     const s = await api('/api/scout/status');
     const c = s.counts;
     $('scoutCounts').innerHTML = Object.entries(STATE_LABEL).filter(([k]) => c[k]).map(([k, l]) => `<span><b>${c[k]}</b> ${l}</span>`).join('') || '<span>No jobs scanned yet</span>';
-    $('pauseBtn').textContent = s.paused ? 'Resume screening' : 'Pause screening';
+    $('pauseBtn').textContent = s.paused ? 'Resume checking jobs' : 'Pause';
     $('pauseBtn').dataset.paused = s.paused ? '1' : '';
-    $('scoutLine').textContent = `Extension last seen: ${s.ext_seen || 'never'}` + (s.last_scan ? ` · last scan ${s.last_scan.at}: ${s.last_scan.found} jobs found, ${s.last_scan.added} new` : '');
+    $('scoutLine').textContent = (s.ext_seen ? 'Chrome extension connected' : 'Chrome extension not connected yet (see Settings → setup guide)') + (s.last_scan ? ` · last search ${s.last_scan.at}: ${s.last_scan.found} found, ${s.last_scan.added} new` : '');
     const w = [];
-    if (!s.has_cv) w.push('Upload your CV on the Tailor page first: screening needs it.');
-    if (!s.profile_version) w.push('Build your profile below for better screening (GitHub and portfolio skills count as evidence).');
-    if (s.profile_stale) w.push('Your CV changed after the profile was built. Rebuild the profile so screening and tailoring use the new CV (open jobs are then re-screened automatically).');
-    if (!s.screen_wanted_ok) w.push(`Screening engine "${s.screen_wanted}" has no API key, so ${s.screen_engine || 'nothing'} is used instead. Add the key to .env and restart.`);
-    Object.entries(s.adapter_health || {}).forEach(([a, h]) => { if (h.fallback) w.push(`${a}: page layout not recognised (${h.at}); the generic reader was used, so details may be less accurate.`); });
+    if (!s.has_cv) w.push('Upload your CV first (Tailor a CV page): jobs are matched against it.');
+    if (!s.profile_version) w.push('Add your GitHub / portfolio in Settings → About you, for better matching.');
+    if (s.profile_stale) w.push('Your CV changed. Open Settings → About you and click "Update my profile" so matching uses the new CV.');
+    if (!s.screen_wanted_ok && !s.screen_engine) w.push('No AI is set up for checking jobs. Open Settings → AI engines.');
     $('scoutWarn').innerHTML = w.map(x => `<div class="box warn">${esc(x)}</div>`).join('');
   } catch (e) { $('scoutWarn').innerHTML = `<div class="box warn">${esc(e.message)}</div>`; }
 }
@@ -1063,7 +1162,7 @@ $('rescreenAll').onclick = async () => { const r = await post('/api/scout/action
 $('bulkBtn').onclick = async () => {
   try {
     const r = await post('/api/scout/bulk', { text: $('bulkLinks').value });
-    $('bulkNote').textContent = `${r.added} new, ${r.known} already known.` + (r.need_page.length ? ` ${r.need_page.length} need the extension to read the page (non-LinkedIn sites): open the extension and press "Read waiting pages".` : '');
+    $('bulkNote').textContent = `${r.added} new, ${r.known} already known.` + (r.need_page.length ? ` ${r.need_page.length} will be read by the Chrome extension (if it asks, click its icon and allow it once).` : '');
     $('bulkLinks').value = ''; loadStatus(); loadAllJobs();
   } catch (e) { $('bulkNote').textContent = e.message; }
 };
@@ -1080,8 +1179,7 @@ async function loadAllJobs() {
       <td>${esc(j.company || '')}</td>
       <td>${pill(STATE_PILL[j.state] || 'info', STATE_LABEL[j.state] || j.state)}${j.reason || j.error ? `<div class="note" style="margin-top:2px">${esc(j.reason || j.error)}</div>` : ''}</td>
       <td>${j.fit == null ? '-' : `<span class="fitb fit-${fitCls(j.fit)}">${j.fit}%</span>`}</td>
-      <td>${j.priority ?? '-'}</td>
-      <td style="white-space:nowrap">${['filtered', 'low_fit', 'duplicate', 'skipped'].includes(j.state) ? `<button class="ghost small" data-ja="force" data-id="${j.id}" title="Ignore the filters and screen this job">Screen anyway</button>` : ''}
+      <td style="white-space:nowrap">${['filtered', 'low_fit', 'duplicate', 'skipped'].includes(j.state) ? `<button class="ghost small" data-ja="force" data-id="${j.id}" title="Ignore the filters and check this job anyway">Check anyway</button>` : ''}
         ${['error', 'needs_page'].includes(j.state) ? `<button class="ghost small" data-ja="retry" data-id="${j.id}">Retry</button>` : ''}
         <button class="link" data-ja="delete" data-id="${j.id}" title="Remove from the list">✕</button></td></tr>`).join('');
   document.querySelectorAll('[data-ja]').forEach(b => b.onclick = async () => { await post('/api/scout/action', { id: +b.dataset.id, action: b.dataset.ja }); loadAllJobs(); loadStatus(); });
@@ -1122,17 +1220,15 @@ setInterval(() => { if (!$('viewScout').classList.contains('hidden') && !documen
 // Links from the extension: #inbox opens the job list, #job=ID opens that job.
 function openFromHash() {
   const h = location.hash;
-  if (h === '#inbox' || h.startsWith('#job=')) {
-    document.querySelector('nav button[data-view=tailor]').click();
-    setSide('inbox');
-  }
+  if (h === '#inbox' || h.startsWith('#job=')) goView('tailor', 'inbox');
+  if (h === '#scout' || h === '#settings') setTimeout(() => goView(h.slice(1)), 300);
+  if (h === '#setup') setTimeout(openSetup, 300);
   const m = h.match(/^#job=(\d+)/);
   if (m) setTimeout(async () => { for (let i = 0; !TOKEN && i < 25; i++) await new Promise(r => setTimeout(r, 200)); selJob = null; await selectJob(+m[1]);
     const el = document.querySelector(`.jc[data-jid="${m[1]}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 400);
 }
 openFromHash();
 window.addEventListener('hashchange', openFromHash);
-if (location.hash === '#scout') setTimeout(() => document.querySelector('nav button[data-view=scout]').click(), 300);
 
 // ---------- Setup wizard (first run, or the gear button)
 const SENIOR_WORDS = ['Senior', 'Sr', 'Lead', 'Principal', 'Staff', 'Head', 'Director', 'Manager', 'Architect', 'VP'];
@@ -1152,8 +1248,8 @@ function showSetup(on) {
   $('viewSetup').classList.toggle('hidden', !on);
   document.querySelector('nav').classList.toggle('hidden', on);
   $('sideBtn').classList.toggle('hidden', on);
-  if (on) ['viewTailor', 'viewApps', 'viewScout'].forEach(v => $(v).classList.add('hidden'));
-  else document.querySelector('nav button.on').click();
+  if (on) ['viewTailor', 'viewApps', 'viewScout', 'viewSettings'].forEach(v => $(v).classList.add('hidden'));
+  else goView(curView);
 }
 async function openSetup() {
   if (!ST) await loadState(false);
@@ -1189,7 +1285,7 @@ async function finishSetup() {
   const r = await post('/api/settings', { patch: { setup: { done: true, mode: W.mode || 'manual' } } });
   SETTINGS = r.settings; ST.settings = SETTINGS;
   showSetup(false);
-  document.querySelector('nav button[data-view=tailor]').click();
+  goView('tailor');
   setSide(W.mode === 'scout' ? 'inbox' : 'manual');
   loadState(false);
 }
@@ -1397,7 +1493,6 @@ async function syncTick() {
   } catch (_) {}
 }
 setInterval(syncTick, 4000);
-if (location.hash === '#setup') setTimeout(openSetup, 300);
 
 loadState(true);
 </script>
