@@ -9,6 +9,8 @@
   const firstLine = s => (s || '').split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
   const cleanTitle = s => firstLine(s).replace(/\s+with verification$/i, '').trim();
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Rozee writes "Company, City, Pakistan" in one element: split the place off the company name.
+  const splitCo = s => { const m = (s || '').match(/^(.+?),\s*((?:[^,]+,\s*)*(?:Pakistan|All Cities|Remote)[^,]*)$/i); return m ? [m[1].trim(), m[2].trim()] : [s || '', '']; };
   const timeLabel = el => { const t = el && el.querySelector('time'); return t ? (t.getAttribute('datetime') || T(t)) : ''; };
 
   const ADAPTERS = [
@@ -105,10 +107,10 @@
           const card = a.closest('.job, .jlist, li, article, .card, [class*="job"]') || a.parentElement;
           const title = firstLine(T(q(card, ['h3', 'h2', '.jtitle', 'bdi'])) || T(a));
           if (!title || title.length < 3) return;
+          const [co, place] = splitCo(firstLine(T(q(card, ['.cname', '.company', '[class*="company"]']))));
           out.set(m[2], {
-            url: `https://www.rozee.pk/${m[1]}`, title,
-            company: firstLine(T(q(card, ['.cname', '.company', '[class*="company"]']))),
-            location: firstLine(T(q(card, ['.loc', '[class*="loc"]', '[class*="city"]']))),
+            url: `https://www.rozee.pk/${m[1]}`, title, company: co,
+            location: firstLine(T(q(card, ['.loc', '[class*="loc"]', '[class*="city"]']))) || place,
             posted_label: firstLine(T(q(card, ['.date', '[class*="date"]', '[class*="posted"]']))),
           });
         });
@@ -142,19 +144,25 @@
     return parts.filter(Boolean).join('; ');
   }
   function largestBlock() {
-    const re = /(responsibilit|requirement|qualification|what you|about the (role|job)|experience|skills)/i;
+    // Score every ancestor by the paragraph / list / heading text it holds (forms, nav and footers ignored),
+    // then take the deepest block holding at least 60% of it: the description, not a sidebar or one section.
+    const skip = 'form, nav, header, footer, aside, [role=navigation], [aria-hidden=true], script, style, noscript';
+    const parts = [...document.querySelectorAll('p, li, h2, h3, h4, dd, td, pre, div > span, div > strong')]
+      .filter(e => !e.closest(skip) && (e.innerText || '').trim().length > 25 && !e.querySelector('p, li'));
+    const total = parts.reduce((n, e) => n + e.innerText.length, 0);
+    if (total < 300) return null;
+    const score = new Map();
+    parts.forEach(e => { const n = e.innerText.length; for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) score.set(a, (score.get(a) || 0) + n); });
     let best = null, bestLen = Infinity;
-    document.querySelectorAll('main, article, section, div').forEach(el => {
-      const t = el.innerText || '';
-      if (t.length >= 400 && t.length < bestLen && t.length < 30000 && re.test(t)) {
-        // must hold most of the description, not one paragraph: require several lines
-        if (t.split('\n').filter(x => x.trim()).length >= 6) { best = el; bestLen = t.length; }
-      }
-    });
+    score.forEach((v, el) => { const len = (el.innerText || '').length; if (v >= total * 0.6 && len < bestLen && !el.closest(skip)) { best = el; bestLen = len; } });
     return best;
   }
+  const BLOCK_RE = /^(just a moment|attention required|security check|blocked|access denied|verify you are human|checking your browser)/i;
+  const isBlocked = () => BLOCK_RE.test(document.title.trim()) || !!document.querySelector('#challenge-form, #cf-challenge-running, .cf-turnstile, #px-captcha');
+  const isLogin = () => /authwall|\/login|\/signup|\/checkpoint/.test(location.pathname + location.search) || /^(LinkedIn: )?(Log In|Sign Up|Sign in)/i.test(document.title);
 
   function readJob() {
+    if (isBlocked()) return { url: location.href.split('#')[0], blocked: true, text: '', title: document.title };
     const ad = adapter();
     let title = '', company = '', loc = '', text = '', extra = {}, fallback = false;
     const health = {};
@@ -164,6 +172,7 @@
       loc = firstLine(T(q(document, ad.location)));
       text = T(q(document, ad.desc));
       try { extra = ad.extra() || {}; } catch (_) {}
+      if (ad.id === 'rozee') { const [co, place] = splitCo(company); company = co; loc = loc || place; }
       Object.assign(health, { title: !!title, company: !!company, description: text.length >= 200 });
     }
     const ld = ldJob();
@@ -175,7 +184,11 @@
       if (!extra.posted_label && ld.datePosted) extra.posted_label = String(ld.datePosted);
     }
     if (text.length < 200) { const b = largestBlock(); if (b) { text = T(b); fallback = true; } }
-    title = title || cleanTitle(document.title.split(/[|\-–]/)[0]);
+    if (!title) { const h1 = document.querySelector('h1'); title = cleanTitle(T(h1)) || cleanTitle((document.querySelector('meta[property="og:title"]') || {}).content || '') || cleanTitle(document.title.split(/[|–]| - /)[0]); }
+    if (!company) {   // e.g. "Job Application for X at Acme", "X - Acme | Careers", og:site_name
+      const m = document.title.match(/\bat\s+([^|–-]+?)\s*(?:[|–-]|$)/);
+      company = (m && m[1].trim()) || ((document.querySelector('meta[property="og:site_name"]') || {}).content || '');
+    }
     return {
       url: ad && ad.isDetail() ? ad.detailUrl() : location.href.split('#')[0],
       title, company, location: loc, text: text.slice(0, 20000), ...extra,
@@ -201,6 +214,8 @@
   }
 
   async function collect() {
+    if (isBlocked()) return { error: 'This site is showing a bot check / security page. Solve it (or reload), then scan again.' };
+    if (isLogin()) return { error: 'This page is a login page. Log in to the site in this browser, open a job search, then scan again.' };
     const ad = adapter();
     if (ad) await scrollList();
     let items = ad ? ad.cards() : [];

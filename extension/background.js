@@ -58,9 +58,15 @@ async function readInTab(url) {
   try {
     await waitLoaded(tab.id, 30000);
     await sleep(2500 + Math.random() * 1500);            // let the page render its description
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
-    const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => window.__cvtRead && window.__cvtRead() });
-    return res && res.result;
+    let job = null;
+    for (let i = 0; i < 6; i++) {                        // a bot check (Cloudflare etc.) usually clears in a few seconds
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
+      const [res] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => window.__cvtRead && window.__cvtRead() });
+      job = res && res.result;
+      if (!job || !job.blocked) break;
+      await sleep(4000);
+    }
+    return job;
   } finally {
     chrome.tabs.remove(tab.id).catch(() => {});
   }
@@ -96,7 +102,7 @@ async function runQueue() {
           await api('/api/scout/page', { ...job, url: item.url, via: 'scan' });
           ok = true;
         } else {
-          await api('/api/scout/page', { url: item.url, text: '' });
+          await api('/api/scout/page', { url: item.url, text: '', blocked: !!(job && job.blocked) });
         }
       } catch (e) {
         await progress({ lastError: String(e.message || e) });

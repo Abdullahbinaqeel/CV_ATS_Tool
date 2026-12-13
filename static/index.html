@@ -79,7 +79,7 @@
   .radio { display:flex; gap:8px; align-items:flex-start; font-size:13px; margin:6px 0; cursor:pointer; }
   .radio input { margin-top:3px; } .radio small { color:var(--mute); display:block; }
   .empty { color:var(--mute); text-align:center; padding:70px 20px; line-height:1.6; }
-  .empty b { display:block; font-size:18px; color:var(--ink); margin-bottom:6px; }
+  .empty > b { display:block; font-size:18px; color:var(--ink); margin-bottom:6px; }
   .empty ul { text-align:left; display:inline-block; margin-top:14px; }
   .progress { text-align:center; padding:70px 20px; display:none; }
   .spinner { width:38px; height:38px; border:4px solid var(--track); border-top-color:var(--acc); border-radius:50%; margin:0 auto 16px; animation:spin 1s linear infinite; }
@@ -1002,7 +1002,7 @@ function engineOptions(sel) {
     <optgroup label="API keys from .env">${provs.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.label)}${p.available ? ' · ' + esc(p.model) : ' (no key: add ' + esc(p.key) + ')'}</option>`).join('')}</optgroup>`;
 }
 function drawSettings() {
-  $('prefForm').innerHTML = PREF_FIELDS.map(fieldHtml).join('');
+  $('prefForm').innerHTML = PREF_FIELDS.map(f => fieldHtml(f)).join('');
   $('engForm').innerHTML = ENG_FIELDS.map(([path, label]) => `<div><label class="lbl">${label}</label><select id="${fid(path)}">${engineOptions(getP(SETTINGS, path))}</select></div>`).join('') +
     `<div class="full note">If an engine has no key, hits a rate limit or fails, the next available one is used automatically.</div>`;
 }

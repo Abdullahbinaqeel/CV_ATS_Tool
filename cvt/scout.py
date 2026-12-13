@@ -310,8 +310,12 @@ class Scout:
             key, _, _ = canonical(p.get("url", ""))
             row = self.store.by_key(key)
             if row and row["state"] == "needs_page":
-                self.store.update(row["id"], state="error", error="The page had no readable job description")
-            return {"ok": False, "error": "no description found"}
+                if p.get("blocked"):
+                    self.store.update(row["id"], error="The site showed a bot check. Open the job yourself (with passive "
+                                                        "mode on it is sent automatically) or press Retry later.")
+                else:
+                    self.store.update(row["id"], state="error", error="The page had no readable job description")
+            return {"ok": False, "error": "blocked by a bot check" if p.get("blocked") else "no description found"}
         if p.get("health"):
             h = self.store.kv_get("adapter_health", {})
             h[p.get("adapter") or "generic"] = {**p["health"], "at": time.strftime("%Y-%m-%d %H:%M"), "url": p.get("url")}
