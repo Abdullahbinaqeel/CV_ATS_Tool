@@ -38,7 +38,7 @@ DEFAULTS = {
     "engines": {"screen": "groq", "deep": "", "tailor": ""},
     "scan": {"max_per_scan": 40, "delay_min": 4, "delay_max": 9, "passive": True, "deep_check": True,
              "paused": False, "workers": 2},
-    "setup": {"done": False, "mode": ""},   # mode: "manual" (tailoring only) or "scout" (with the extension)
+    "setup": {"done": False, "mode": "", "tour_done": False},   # mode: "manual" (tailoring only) or "scout" (with the extension)
 }
 SENIOR_WORDS = ["Senior", "Sr", "Lead", "Principal", "Staff", "Head", "Director", "Manager", "Architect", "VP"]
 

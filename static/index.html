@@ -59,6 +59,15 @@
   .howto button:hover, .nextsteps button:hover:not(:disabled) { border-color:var(--acc); }
   #viewSettings > .card, #viewScout > .card { margin-top:0; }
   .nextsteps { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:10px 0 4px; padding:10px 12px; border-radius:10px; background:var(--soft2); font-size:13px; }
+  .tour-spot { position:fixed; z-index:60; border-radius:10px; box-shadow:0 0 0 9999px rgba(5,8,14,.62); pointer-events:none; transition:all .25s ease; }
+  .tour-block { position:fixed; inset:0; z-index:59; }
+  .tour-tip { position:fixed; z-index:61; width:340px; background:var(--card); color:var(--ink); border:1px solid var(--outline); border-radius:12px;
+              padding:16px 18px; box-shadow:0 12px 40px rgba(0,0,0,.35); transition:top .25s ease, left .25s ease; }
+  .tour-tip h4 { margin:0 0 6px; font-size:16px; }
+  .tour-tip p { margin:0; font-size:13.5px; line-height:1.5; color:var(--mute); }
+  .tour-tip .tnav { display:flex; align-items:center; gap:8px; margin-top:14px; }
+  .tour-tip .tnav .cnt { font-size:12px; color:var(--mute); margin-right:auto; }
+  .tour-tip .tnav button { padding:7px 14px; }
   @media (max-width: 1000px) { .howto, #viewSettings, #viewScout { grid-template-columns:1fr; } }
   .iconbtn { background:var(--soft2); color:var(--ink); width:38px; height:38px; padding:0; border-radius:10px; font-size:17px; display:grid; place-items:center; }
   .iconbtn:hover { background:var(--soft3); }
@@ -469,6 +478,7 @@
     <div class="toprow"><h2>Setup guide</h2></div>
     <div class="note" style="margin:0 0 10px">Walks you through your CV, profile, job filters, AI engines and the Chrome extension, step by step.</div>
     <button class="ghost" id="rerunSetup">Run the setup guide again</button>
+    <button class="ghost" id="rerunTour" style="margin-left:8px">Take the quick tour again</button>
   </div>
 </main>
 
@@ -1288,6 +1298,7 @@ async function finishSetup() {
   goView('tailor');
   setSide(W.mode === 'scout' ? 'inbox' : 'manual');
   loadState(false);
+  if (!(SETTINGS.setup && SETTINGS.setup.tour_done)) setTimeout(startTour, 700);
 }
 function profileLine() {
   if (W.profileJob) return `<div class="box">Building your profile in the background: <span id="wzProfStep">starting…</span></div>`;
@@ -1495,6 +1506,78 @@ async function syncTick() {
 setInterval(syncTick, 4000);
 
 loadState(true);
+
+// ---------- First-time tour (once; saved in settings as setup.tour_done; replay from Settings)
+const TOUR = () => {
+  const scout = !(SETTINGS && SETTINGS.setup && SETTINGS.setup.mode === 'manual');
+  const nav = (v, side) => `nav button[data-view=${v}]` + (side ? `[data-side=${side}]` : '');
+  return [
+    { title: 'Welcome to CV Tailor 👋', text: 'A 30-second tour of where everything is. You can skip it any time.' },
+    scout && { sel: nav('tailor', 'inbox'), go: ['tailor', 'inbox'], title: 'Jobs for you',
+      text: 'Jobs found by the Chrome extension that fit your CV, best first. Click a job to see why it fits and what is missing, then tailor your CV for it.' },
+    { sel: nav('tailor', 'manual'), go: ['tailor', 'manual'], title: 'Tailor a CV',
+      text: 'Have a job in mind? Paste its link or description here and get your CV rewritten for it, in your own Word format and as a PDF.' },
+    scout && { sel: nav('scout'), go: ['scout'], title: 'Find jobs',
+      text: 'Search LinkedIn, Indeed or Rozee.pk in one click, or paste job links. Every job is checked against your CV for you.' },
+    { sel: nav('apps'), go: ['apps'], title: 'My applications',
+      text: 'Every CV you make is saved here with its cover letter. Mark where you applied and track interviews and offers.' },
+    { sel: nav('settings'), go: ['settings'], title: 'Settings',
+      text: 'Change the jobs you want, your GitHub / portfolio, and which AI is used. You can run the setup guide or this tour again from here.' },
+    scout && { title: 'One last tip', text: 'Pin the CV Tailor icon in Chrome (click the puzzle piece 🧩, then the pin). Click it on any job site to find jobs that fit you.' },
+  ].filter(Boolean);
+};
+const T = { i: 0, steps: [], back: null };
+function startTour() {
+  if (document.querySelector('.tour-tip') || !$('viewSetup').classList.contains('hidden')) return;
+  T.steps = TOUR(); T.i = 0; T.back = [curView, sideMode];
+  document.body.insertAdjacentHTML('beforeend', `<div class="tour-block" id="tourBlock"></div><div class="tour-spot" id="tourSpot"></div>
+    <div class="tour-tip" id="tourTip" role="dialog" aria-live="polite"><h4 id="tourT"></h4><p id="tourX"></p>
+    <div class="tnav"><span class="cnt" id="tourN"></span><button class="link" id="tourSkip">Skip tour</button>
+    <button class="ghost" id="tourBack">Back</button><button class="primary" id="tourNext" style="width:auto;margin:0">Next</button></div></div>`);
+  $('tourSkip').onclick = () => endTour();
+  $('tourBack').onclick = () => { if (T.i) { T.i--; drawTour(); } };
+  $('tourNext').onclick = () => { if (T.i < T.steps.length - 1) { T.i++; drawTour(); } else endTour(); };
+  document.addEventListener('keydown', tourKeys);
+  window.addEventListener('resize', drawTour);
+  drawTour();
+}
+function tourKeys(e) {
+  if (e.key === 'Escape') endTour();
+  if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); $('tourNext').click(); }
+  if (e.key === 'ArrowLeft') $('tourBack').click();
+}
+function drawTour() {
+  const st = T.steps[T.i]; if (!st || !$('tourTip')) return;
+  if (st.go) goView(st.go[0], st.go[1]);
+  $('tourT').textContent = st.title; $('tourX').textContent = st.text;
+  $('tourN').textContent = `${T.i + 1} of ${T.steps.length}`;
+  $('tourBack').style.visibility = T.i ? 'visible' : 'hidden';
+  $('tourNext').textContent = T.i === T.steps.length - 1 ? 'Done' : 'Next';
+  const tip = $('tourTip'), spot = $('tourSpot'), el = st.sel && document.querySelector(st.sel);
+  if (el) {
+    const r = el.getBoundingClientRect(), pad = 6;
+    Object.assign(spot.style, { display: 'block', left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
+    const left = Math.min(Math.max(12, r.left + r.width / 2 - 170), innerWidth - 352);
+    Object.assign(tip.style, { left: left + 'px', top: r.bottom + 16 + 'px' });
+  } else {   // no target: a centred card over a dimmed page
+    Object.assign(spot.style, { display: 'block', left: innerWidth / 2 + 'px', top: innerHeight / 2 + 'px', width: '0px', height: '0px' });
+    Object.assign(tip.style, { left: innerWidth / 2 - 170 + 'px', top: Math.max(80, innerHeight / 2 - 110) + 'px' });
+  }
+  $('tourNext').focus();
+}
+async function endTour() {
+  ['tourBlock', 'tourSpot', 'tourTip'].forEach(id => $(id) && $(id).remove());
+  document.removeEventListener('keydown', tourKeys); window.removeEventListener('resize', drawTour);
+  if (T.back) goView(T.back[0], T.back[0] === 'tailor' ? T.back[1] : undefined);
+  try { const r = await post('/api/settings', { patch: { setup: { tour_done: true } } }); SETTINGS = r.settings; if (ST) ST.settings = SETTINGS; } catch (_) {}
+}
+$('rerunTour').onclick = () => startTour();
+// First visit after setup: show it once.
+(async () => {
+  for (let i = 0; !SETTINGS && i < 50; i++) await new Promise(r => setTimeout(r, 200));
+  if (SETTINGS && SETTINGS.setup && SETTINGS.setup.done && !SETTINGS.setup.tour_done && !location.hash.startsWith('#job='))
+    setTimeout(startTour, 900);
+})();
 </script>
 </body>
 </html>
