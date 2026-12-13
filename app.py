@@ -48,6 +48,9 @@ for d in (RUNS, CACHE, APPS, DATA):
     d.mkdir(exist_ok=True)
 STATE_FILE = CACHE / "state.json"
 PORT = int(os.environ.get("CV_TAILOR_PORT", "8765"))
+# Job search (Chrome extension, job inbox, background job checking) is switched OFF for now to keep the app simple.
+# Nothing is deleted: set CV_TAILOR_JOB_SCOUT=1 in .env to switch it back on.
+JOB_SCOUT = os.environ.get("CV_TAILOR_JOB_SCOUT", "0") == "1"
 STATUSES = ["not_applied", "applied", "interview", "offer", "rejected"]
 
 JOBS, JOBS_LOCK = {}, threading.Lock()
@@ -257,7 +260,7 @@ def sync_info() -> dict:
     st = SETTINGS.get()
     return {"settings_rev": SETTINGS.rev(), "jobs_rev": SCOUT.jobs_rev(), "profile_version": PROFILE.version(),
             "profile_stale": profile_stale(), "cv_saved": (load_state().get("cv") or {}).get("saved"),
-            "setup_done": st["setup"].get("done"), "setup_mode": st["setup"].get("mode")}
+            "setup_done": st["setup"].get("done"), "setup_mode": st["setup"].get("mode"), "job_scout": JOB_SCOUT}
 
 
 def scout_job_row(r: dict, full=False) -> dict:
@@ -492,8 +495,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         url = urlparse(self.path)
         p, q = url.path, parse_qs(url.query or "")
-        if p == "/api/pair":            # the extension reads the token (other websites can't read this: no CORS)
+        if p == "/api/pair" and JOB_SCOUT:    # the extension reads the token (other websites can't read this: no CORS)
             return self.send_json({"token": TOKEN, "app": "cv-tailor"})
+        if p.startswith("/api/scout/") and not JOB_SCOUT:
+            return self.send_json({"error": "Job search is switched off"}, 404)
         if p.startswith("/api/scout/") or p in ("/api/settings", "/api/profile", "/api/sync"):
             if not self.token_ok():
                 return self.send_json({"error": "bad token"}, 401)
@@ -641,6 +646,8 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = self.read_json()
             p = urlparse(self.path).path
+            if p.startswith("/api/scout/") and not JOB_SCOUT:
+                return self.send_json({"error": "Job search is switched off"}, 404)
             if p.startswith("/api/scout/") or p.startswith("/api/profile") or p == "/api/settings":
                 if not self.token_ok():
                     return self.send_json({"error": "bad token"}, 401)
@@ -801,7 +808,8 @@ def migrate_runs():
 
 def main():
     migrate_runs()
-    SCOUT.start()
+    if JOB_SCOUT:          # background job checking only runs when job search is switched on
+        SCOUT.start()
     if not (engine.claude_exe() or any(p["available"] for p in engine.providers_status())):
         raise SystemExit("No AI available: install/log in to the claude CLI or add an API key to .env (see .env.example).")
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)

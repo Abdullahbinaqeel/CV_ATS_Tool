@@ -59,6 +59,9 @@
   .howto button:hover, .nextsteps button:hover:not(:disabled) { border-color:var(--acc); }
   #viewSettings > .card, #viewScout > .card { margin-top:0; }
   .nextsteps { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:10px 0 4px; padding:10px 12px; border-radius:10px; background:var(--soft2); font-size:13px; }
+  /* Job search (extension, job inbox, Find jobs, job filters) is switched off: hidden, not deleted. */
+  body.no-scout .scout-only { display:none !important; }
+  body.no-scout #viewSettings { grid-template-columns:1fr; max-width:980px; margin:0 auto; }
   .tour-spot { position:fixed; z-index:60; border-radius:10px; box-shadow:0 0 0 9999px rgba(5,8,14,.62); pointer-events:none; transition:all .25s ease; }
   .tour-block { position:fixed; inset:0; z-index:59; }
   .tour-tip { position:fixed; z-index:61; width:340px; background:var(--card); color:var(--ink); border:1px solid var(--outline); border-radius:12px;
@@ -219,12 +222,12 @@
   @media (max-width:1100px) { main { grid-template-columns:1fr; } .frames.two { grid-template-columns:1fr; } .scores { grid-template-columns:1fr; } }
 </style>
 </head>
-<body>
+<body class="no-scout">
 <header>
   <button class="iconbtn" id="sideBtn" title="Show / hide the input panel"></button>
   <img src="/static/logo.svg" alt="">
   <h1>CV Tailor</h1><span class="sub">Tailor your CV to any job. Keeps your formatting, stays honest.</span>
-  <nav><button data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Job filters, your profile, AI engines">Settings</button></nav>
+  <nav><button class="scout-only" data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button class="scout-only" data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Job filters, your profile, AI engines">Settings</button></nav>
   <div class="palwrap" id="palWrap">
     <button class="iconbtn" id="palBtn" title="Border colour (dark mode)"></button>
     <div class="palette hidden" id="palette"><div class="pt">Box border colour</div><div class="swatches" id="swatches"></div></div>
@@ -236,7 +239,7 @@
 <main id="viewTailor">
   <section id="sidebar">
     <div class="seg wide hidden" id="sideSeg"><button data-s="inbox">Job inbox <span id="inboxCount"></span></button><button data-s="manual" class="on">Manual</button></div>
-    <div class="card" id="inboxPane">
+    <div class="card scout-only" id="inboxPane">
       <div class="toprow"><h2>Jobs that fit you</h2><span class="sp"></span>
         <label class="note" style="margin:0"><input type="checkbox" id="hideApplied" checked> Hide applied</label>
         <button class="link hidden" id="inboxRefresh">Refresh</button><button class="link" id="findMore" style="margin-left:10px">+ Find more</button></div>
@@ -421,7 +424,7 @@
   </div>
 </main>
 
-<main id="viewScout" class="hidden">
+<main id="viewScout" class="hidden scout-only">
   <div class="card full">
     <div class="toprow"><h2>Find jobs</h2><span class="note" style="margin:0" id="scoutLine"></span><span class="sp"></span>
       <button class="ghost small" id="pauseBtn">Pause</button>
@@ -451,7 +454,7 @@
 </main>
 
 <main id="viewSettings" class="hidden">
-  <div class="card">
+  <div class="card scout-only" id="filtersCard">
     <div class="toprow"><h2>Which jobs do you want?</h2></div>
     <div class="note" style="margin:0 0 4px">Jobs that don't match these are hidden. The Chrome extension uses the same settings.</div>
     <div class="grid2" id="prefForm"></div>
@@ -463,7 +466,7 @@
 
   <div class="card">
     <div class="toprow"><h2>About you</h2><span class="sp"></span><span class="note" style="margin:0" id="profVer"></span></div>
-    <div class="note" style="margin:0 0 6px">Your CV plus these links tell the AI what you can really do. It is used to judge which jobs fit you, and to add proven skills your CV doesn't mention yet.</div>
+    <div class="note" style="margin:0 0 6px">Your CV plus these links tell the AI what you can really do. It is used to check your fit for each job, and to add proven skills your CV doesn't mention yet.</div>
     <label class="lbl">GitHub username</label><input type="text" id="pGithub" placeholder="your-username">
     <label class="lbl">Portfolio website</label><input type="text" id="pPortfolio" placeholder="https://...">
     <label class="lbl">LinkedIn profile text <small class="note">(LinkedIn blocks automatic reading: open your profile, select all, paste)</small></label>
@@ -476,7 +479,7 @@
   </div>
   <div class="card full">
     <div class="toprow"><h2>Setup guide</h2></div>
-    <div class="note" style="margin:0 0 10px">Walks you through your CV, profile, job filters, AI engines and the Chrome extension, step by step.</div>
+    <div class="note" style="margin:0 0 10px">Walks you through setting up CV Tailor, step by step.</div>
     <button class="ghost" id="rerunSetup">Run the setup guide again</button>
     <button class="ghost" id="rerunTour" style="margin-left:8px">Take the quick tour again</button>
   </div>
@@ -513,6 +516,7 @@ function readB64(file) {
   return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.onerror = rej; r.readAsDataURL(file); });
 }
 let TOKEN = '', SETTINGS = null, ST = null;
+let JOB_SCOUT = false;   // job search on/off comes from the server (CV_TAILOR_JOB_SCOUT in .env)
 async function api(url) {
   const r = await fetch(url, { headers:{ 'X-CVT-Token': TOKEN } });
   const j = await r.json();
@@ -535,6 +539,7 @@ function markNav() {
     x.dataset.view === curView && (!x.dataset.side || x.dataset.side === sideMode)));
 }
 function goView(v, side) {
+  if (!JOB_SCOUT && (v === 'scout' || side === 'inbox')) { v = 'tailor'; side = 'manual'; }   // job search is off
   curView = v;
   ['tailor', 'apps', 'scout', 'settings'].forEach(k => $('view' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== v));
   if (side) setSide(side);
@@ -602,6 +607,10 @@ async function loadState(renderLast) {
   try {
     const st = await (await fetch('/api/state')).json();
     TOKEN = st.token; SETTINGS = st.settings; ST = st;
+    const wasOn = JOB_SCOUT;
+    JOB_SCOUT = !!(st.sync && st.sync.job_scout);
+    document.body.classList.toggle('no-scout', !JOB_SCOUT);
+    if (JOB_SCOUT && !wasOn) setSide(localStorage.getItem('cvt-side') || 'manual');
     savedCv = st.cv;
     $('profileNote').textContent = st.profile_version ? `Profile from ${fmtVer(st.profile_version)}: proven GitHub/portfolio skills can be added.` : 'No profile yet: build it on the Job search page.';
     $('savedCv').classList.toggle('hidden', !savedCv);
@@ -954,7 +963,8 @@ const fmtVer = v => v ? v.replace(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2}).*/, '$1
 const fitCls = f => f == null ? 'unknown' : f >= 80 ? 'strong' : f >= 65 ? 'good' : f >= 45 ? 'partial' : 'weak';
 const ageTxt = d => d == null ? '' : d < 1 ? 'today' : d < 2 ? '1 day ago' : Math.round(d) + ' days ago';
 function setSide(m) {
-  sideMode = m; localStorage.setItem('cvt-side', m);
+  if (!JOB_SCOUT && m === 'inbox') { sideMode = 'manual'; m = 'manual'; }   // job search is off: keep the saved choice
+  else { sideMode = m; localStorage.setItem('cvt-side', m); }
   document.querySelectorAll('#sideSeg button').forEach(b => b.classList.toggle('on', b.dataset.s === m));
   $('inboxPane').classList.toggle('hidden', m !== 'inbox'); $('manualPane').classList.toggle('hidden', m !== 'manual');
   $('go').textContent = m === 'inbox' ? 'Tailor CV for this job' : 'Tailor my CV';
@@ -967,7 +977,7 @@ document.querySelectorAll('#sideSeg button').forEach(b => b.onclick = () => setS
 $('inboxRefresh').onclick = () => loadInbox();
 $('hideApplied').onchange = () => drawInbox();
 async function loadInbox() {
-  if (!TOKEN) return;
+  if (!TOKEN || !JOB_SCOUT) return;
   try {
     const r = await api('/api/scout/jobs?view=inbox');
     inboxJobs = r.jobs;
@@ -1234,7 +1244,7 @@ function openFromHash() {
   if (h === '#scout' || h === '#settings') setTimeout(() => goView(h.slice(1)), 300);
   if (h === '#setup') setTimeout(openSetup, 300);
   const m = h.match(/^#job=(\d+)/);
-  if (m) setTimeout(async () => { for (let i = 0; !TOKEN && i < 25; i++) await new Promise(r => setTimeout(r, 200)); selJob = null; await selectJob(+m[1]);
+  if (m) setTimeout(async () => { for (let i = 0; !TOKEN && i < 25; i++) await new Promise(r => setTimeout(r, 200)); if (!JOB_SCOUT) return; selJob = null; await selectJob(+m[1]);
     const el = document.querySelector(`.jc[data-jid="${m[1]}"]`); if (el) el.scrollIntoView({ block: 'center' }); }, 400);
 }
 openFromHash();
@@ -1252,7 +1262,7 @@ const WIZ_PREFS = [
   ['prefs.threshold', 'Show me jobs with a fit of at least (%)', 'number', '70 is a good start.'],
   ['prefs.visa_note', 'Where you can work (visa / authorization)', 'text', 'e.g. "Based in Pakistan, remote only, needs sponsorship to relocate".'],
 ];
-const wizSteps = () => W.mode === 'manual' ? ['welcome', 'cv', 'engines'] : ['welcome', 'cv', 'profile', 'prefs', 'engines', 'extension'];
+const wizSteps = () => (W.mode === 'manual' || !JOB_SCOUT) ? ['welcome', 'cv', 'engines'] : ['welcome', 'cv', 'profile', 'prefs', 'engines', 'extension'];
 const STEP_TITLE = { welcome: 'Start', cv: 'Your CV', profile: 'Your profile', prefs: 'Jobs you want', engines: 'AI engines', extension: 'Chrome extension' };
 function showSetup(on) {
   $('viewSetup').classList.toggle('hidden', !on);
@@ -1351,7 +1361,10 @@ const STEPS = {
         <div class="choice ${W.mode === 'scout' ? 'on' : ''}" data-mode="scout"><b>Tailor my CV and find jobs for me</b><span>Recommended. A Chrome extension reads jobs on LinkedIn, Indeed and Rozee.pk, the AI screens them against your profile, and the best ones appear in your inbox.</span><small>Needs: your CV, your profile links, job preferences, the extension.</small></div>
         <div class="choice ${W.mode === 'manual' ? 'on' : ''}" data-mode="manual"><b>Just tailor my CV</b><span>Paste a job link or description yourself and get a tailored CV, fit check and application kit.</span><small>Needs: your CV.</small></div>
       </div>`,
-    bind: () => document.querySelectorAll('.choice').forEach(c => c.onclick = () => { W.mode = c.dataset.mode; drawStep(); }),
+    bind: () => {
+      if (!JOB_SCOUT) { W.mode = 'manual'; document.querySelector('.choices').classList.add('hidden'); document.querySelector('#stepBody p.note').textContent = 'It tailors your CV to each job without changing your formatting or inventing anything, scores your fit honestly, and writes your cover letter. Setup takes about a minute.'; return; }
+      document.querySelectorAll('.choice').forEach(c => c.onclick = () => { W.mode = c.dataset.mode; drawStep(); });
+    },
     next: async () => { if (!W.mode) throw new Error('Pick one of the two options.'); },
   },
   cv: {
@@ -1488,16 +1501,16 @@ async function syncTick() {
   try {
     const s = await api('/api/sync');
     if (SYNC) {
-      const scoutOpen = !$('viewScout').classList.contains('hidden');
+      const scoutOpen = !$('viewScout').classList.contains('hidden'), setOpen = !$('viewSettings').classList.contains('hidden');
       if (s.settings_rev !== SYNC.settings_rev) {
         const r = await api('/api/settings');
         SETTINGS = r.settings; if (ST) ST.settings = SETTINGS;
         const a = document.activeElement, editing = a && a.closest && a.closest('#prefForm, #engForm, #viewSetup');
-        if (scoutOpen && !editing) drawSettings();
+        if (setOpen && !editing) drawSettings();
         syncModelSelect();
       }
-      if (s.jobs_rev !== SYNC.jobs_rev) { loadInbox(); if (scoutOpen) { loadAllJobs(); loadStatus(); } }
-      if (s.profile_version !== SYNC.profile_version) { if (scoutOpen) loadProfile(); loadState(false); }
+      if (JOB_SCOUT && s.jobs_rev !== SYNC.jobs_rev) { loadInbox(); if (scoutOpen) { loadAllJobs(); loadStatus(); } }
+      if (s.profile_version !== SYNC.profile_version) { if (setOpen) loadProfile(); loadState(false); }
       else if (s.cv_saved !== SYNC.cv_saved) loadState(false);
     }
     SYNC = s;
@@ -1509,7 +1522,7 @@ loadState(true);
 
 // ---------- First-time tour (once; saved in settings as setup.tour_done; replay from Settings)
 const TOUR = () => {
-  const scout = !(SETTINGS && SETTINGS.setup && SETTINGS.setup.mode === 'manual');
+  const scout = JOB_SCOUT && !(SETTINGS && SETTINGS.setup && SETTINGS.setup.mode === 'manual');
   const nav = (v, side) => `nav button[data-view=${v}]` + (side ? `[data-side=${side}]` : '');
   return [
     { title: 'Welcome to CV Tailor 👋', text: 'A 30-second tour of where everything is. You can skip it any time.' },
@@ -1522,7 +1535,8 @@ const TOUR = () => {
     { sel: nav('apps'), go: ['apps'], title: 'My applications',
       text: 'Every CV you make is saved here with its cover letter. Mark where you applied and track interviews and offers.' },
     { sel: nav('settings'), go: ['settings'], title: 'Settings',
-      text: 'Change the jobs you want, your GitHub / portfolio, and which AI is used. You can run the setup guide or this tour again from here.' },
+      text: JOB_SCOUT ? 'Change the jobs you want, your GitHub / portfolio, and which AI is used. You can run the setup guide or this tour again from here.'
+        : 'Add your GitHub / portfolio so the AI knows your real skills. You can run the setup guide or this tour again from here.' },
     scout && { title: 'One last tip', text: 'Pin the CV Tailor icon in Chrome (click the puzzle piece 🧩, then the pin). Click it on any job site to find jobs that fit you.' },
   ].filter(Boolean);
 };
