@@ -146,6 +146,9 @@ PART A - Job fit (honest; it protects the candidate's time):
   Education does not count; research/internships count only as "related" - say so.
 - requirements: list every distinct requirement in the JD (8-20). kind = required or preferred. status = met /
   partial / unmet based on the ORIGINAL CV and the candidate's real background. evidence = what supports it or what is missing.
+  Location: "met" only when the CV or profile names that city/area (or the job is remote and the country matches).
+  A country-level clue (phone code, a university, a past employer) never meets a city requirement: use "partial" and
+  say the candidate should confirm they can work from there.
 - red_flags: "critical" when a REQUIRED item is clearly not met (e.g. JD: 3+ years, CV: about 1.5 years); "warning"
   when preferred, partly met, or unclear (location, visa, on-site, language, seniority, clearance, degree field).
   Quote the requirement, say what the CV shows, give practical advice (cover letter / interview / still worth applying?).
@@ -153,6 +156,7 @@ PART A - Job fit (honest; it protects the candidate's time):
 
 PART B - Keywords: 15-35 keywords using the JD's exact wording, with variants an ATS would accept (acronym + full
 form, common spellings). importance: high = required, repeated or in the title; medium = preferred; low = nice to have.
+Never use the job title itself (e.g. "AI Agent Engineer") as a keyword: list the skills inside it instead.
 
 PART C - Rewrite the CV to maximise interview chances (go well beyond inserting keywords):
 - Headline/title line: mirror the target job title where the background honestly supports it.
@@ -519,6 +523,7 @@ Output ONLY the JSON requested. Be strict and honest: an inflated fit wastes the
   professional experience with it. Years of experience: compare with the candidate's real professional years.
 - red_flags: "critical" when a required item is clearly unmet (years, degree, clearance, location / visa / onsite,
   language); "warning" for preferred or unclear ones. Write each as "Job asks X; you have Y".
+- location: a city requirement is "met" only when the profile names that city; country-level clues = "partial".
 - summary and red flags speak to the candidate as "you"."""
 
 

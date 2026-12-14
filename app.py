@@ -28,7 +28,9 @@ def load_env():
         for line in f.read_text(encoding="utf-8").splitlines():
             if "=" in line and not line.lstrip().startswith("#"):
                 k, v = line.split("=", 1)
-                os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+                k = k.strip().strip("'\"").removeprefix("export ").strip()     # tolerate a stray quote or 'export '
+                if k:
+                    os.environ.setdefault(k, v.strip().strip('"').strip("'"))
 
 
 load_env()
@@ -126,7 +128,7 @@ def cache_cv(name: str, data: bytes, text: str):
         (CACHE / f"cv_source{ext}").write_bytes(data)
         (CACHE / "cv_text.txt").write_text(text, encoding="utf-8")
         save_state(cv={"name": name, "ext": ext, "saved": time.strftime("%Y-%m-%d %H:%M")})
-    if before != cv_hash(text) and "SCOUT" in globals():
+    if JOB_SCOUT and before != cv_hash(text) and "SCOUT" in globals():
         # A profile summarises the CV, so with a profile the jobs are re-screened after the profile is rebuilt.
         if not PROFILE.version():
             SCOUT.requeue_active("CV changed")
@@ -155,6 +157,53 @@ def safe_name(s: str, n=40) -> str:
 
 # --------------------------------------------------------------------------- tailoring
 
+PINS = DATA / "analysis"          # the job's keyword + requirement lists, saved once so scores repeat run to run
+PIN_LOCK = threading.Lock()
+
+
+def _pin_file(jd_text: str, jd_url: str = "") -> Path:
+    """Keyed by the job link when there is one (a re-fetched posting can differ, e.g. its applicant count), else its text."""
+    key = job_key({"jd_url": jd_url}) if jd_url else " ".join(jd_text.split())
+    return PINS / (hashlib.sha1(key.encode("utf-8")).hexdigest()[:20] + ".json")
+
+
+def _req_key(cv_text: str, profile_md: str) -> str:
+    return hashlib.sha1((" ".join(cv_text.split()) + "|" + (profile_md or "")).encode("utf-8")).hexdigest()[:20]
+
+
+def load_pin(jd_text: str, cv_text: str, profile_md: str, jd_url: str = "") -> dict:
+    """{'keywords': [...] or None, 'requirements': [...] or None} saved by an earlier run of the same job."""
+    try:
+        d = json.loads(_pin_file(jd_text, jd_url).read_text(encoding="utf-8"))
+    except Exception:
+        return {"keywords": None, "requirements": None}
+    return {"keywords": d.get("keywords"), "requirements": (d.get("requirements") or {}).get(_req_key(cv_text, profile_md))}
+
+
+def save_pin(jd_text: str, cv_text: str, profile_md: str, keywords: list, requirements: list, jd_url: str = ""):
+    with PIN_LOCK:
+        PINS.mkdir(parents=True, exist_ok=True)
+        f = _pin_file(jd_text, jd_url)
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            d = {}
+        if keywords and not d.get("keywords"):
+            d["keywords"] = [{k: kw.get(k) for k in ("term", "variants", "category", "importance", "note")} for kw in keywords]
+        rk = _req_key(cv_text, profile_md)
+        if requirements and rk not in d.setdefault("requirements", {}):
+            d["requirements"][rk] = requirements
+        f.write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
+def apply_pin(data: dict, pin: dict):
+    """Use the saved lists instead of this run's fresh guesses (notes on how a keyword was used stay from this run)."""
+    if pin.get("keywords"):
+        notes = {str(k.get("term", "")).lower(): k.get("note") for k in data.get("keywords") or []}
+        data["keywords"] = [dict(k, note=notes.get(str(k.get("term", "")).lower()) or k.get("note") or "") for k in pin["keywords"]]
+    if pin.get("requirements"):
+        data["requirements"] = [dict(r) for r in pin["requirements"]]
+
 
 def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None = None):
     meta = read_meta(run_dir)
@@ -167,6 +216,9 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
     prev_analysis = {k: prev.get(k) for k in ("requirements", "red_flags", "keywords")} if prev else None
     new_v = v + 1
     profile_md = PROFILE.summary_md() if opts.get("use_profile", True) else ""
+    # Same job + same CV + same profile -> same keyword and requirement lists -> same scores.
+    pin = {"keywords": prev.get("keywords"), "requirements": prev.get("requirements")} if prev else \
+        load_pin(jd_text, original_text, profile_md, meta.get("jd_url", ""))
 
     # Render the original Word file to PDF in parallel (page count + side-by-side view)
     orig_thread = None
@@ -216,11 +268,14 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
 
     for k in engine.ANALYSIS_REQUIRED:
         data.setdefault(k, "" if k in ("job_title", "company", "candidate_years", "fit_summary") else [])
+    apply_pin(data, pin)
     if orig_thread:
         orig_thread.join(timeout=200)
     pages_before = meta.get("pages_before") or render.pdf_pages(run_dir / "original.pdf")
     pages_after = render.pdf_pages(pdf_out) if pdf_out.exists() else None
     scoring.score_result(data, original_text, after_text, pages_before, pages_after)
+    if not prev:
+        save_pin(jd_text, original_text, profile_md, data["keywords"], data["requirements"], meta.get("jd_url", ""))
     if mode == "template":  # highlight preview needs the computed keyword statuses
         (run_dir / f"preview_v{new_v}.html").write_text(render.render_html(data, highlight=True), encoding="utf-8")
     data["ats"] = scoring.ats_check(after_text, docx_out if mode == "docx" else None, pages_before, pages_after, data["keywords"])
@@ -250,7 +305,7 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
 
 def profile_worker(jid: str, model: str):
     data = PROFILE.build(cv_text_cached(), model, DATA / "work", log=lambda m: set_job(jid, step=m))
-    n = SCOUT.requeue_active("profile rebuilt")          # keep every job's fit in step with the new profile
+    n = SCOUT.requeue_active("profile rebuilt") if JOB_SCOUT else 0   # keep job fits in step (only while job search is on)
     set_job(jid, status="done", step="Done", result={"profile": data, "requeued": n})
 
 
@@ -374,8 +429,9 @@ def payload(run_id: str):
         kit["links"] = profile_links()
     af = app_folder_for_run(run_id)
     status = read_app(af).get("status") if af else None
+    jv, jn = job_version(af.name if af else None)
     return {
-        "run_id": run_id, "version": v, "mode": meta["mode"], "converted": meta.get("converted", False),
+        "run_id": run_id, "version": v, "job_version": jv, "job_versions": jn, "mode": meta["mode"], "converted": meta.get("converted", False),
         "folder": af.name if af else None,
         "cv_name": meta.get("cv_name", ""), "status": status or meta.get("status", "not_applied"), "updated": meta.get("updated", ""),
         "jd_url": meta.get("jd_url", ""), "jd_text": (run_dir / "jd.txt").read_text(encoding="utf-8"),
@@ -509,8 +565,18 @@ def app_folder_for_run(run_id: str):
     return APPS / f if f and (APPS / f).is_dir() else None
 
 
-def list_runs():
-    """My applications = the folders in applications/ (status lives in each application.json)."""
+def job_key(a: dict) -> str:
+    """Which job an application is for, so several CVs for one job are grouped as its versions."""
+    url = (a.get("jd_url") or "").strip().lower()
+    m = re.search(r"linkedin\.com/.*?(?:jobs/view/(?:[^/?#]*-)?|currentjobid=)(\d{6,})", url)
+    if m:
+        return "linkedin:" + m.group(1)
+    if url:
+        return re.sub(r"[?#].*$", "", url).rstrip("/")
+    return "t:" + " ".join(f"{a.get('job_title', '')} | {a.get('company', '')}".lower().split())
+
+
+def all_apps() -> list:
     out = []
     for d in APPS.iterdir():
         a = read_app(d) if d.is_dir() else {}
@@ -520,9 +586,40 @@ def list_runs():
                     "company": a.get("company", ""), "fit": a.get("fit"), "match_before": a.get("match_before"),
                     "match_after": a.get("match_after"), "status": a.get("status", "not_applied"),
                     "created": a.get("created", ""), "updated": a.get("updated", ""), "jd_url": a.get("jd_url", ""),
-                    "version": a.get("version"), "has_run": (RUNS / a.get("run_id", "_") / "meta.json").exists()})
+                    "version": a.get("version"), "has_run": (RUNS / a.get("run_id", "_") / "meta.json").exists(),
+                    "job_key": job_key(a)})
+    out.sort(key=lambda r: (r["created"] or r["updated"], r["folder"]))
+    seen = {}
+    for r in out:                       # oldest first: version 1, 2, 3... per job
+        seen[r["job_key"]] = r["job_version"] = seen.get(r["job_key"], 0) + 1
+    return out
+
+
+def list_runs():
+    """My applications = the folders in applications/, one row per job; older CVs for it are its versions."""
+    jobs = {}
+    for r in all_apps():
+        jobs.setdefault(r["job_key"], []).append(r)
+    out = []
+    for vs in jobs.values():
+        latest = dict(vs[-1])
+        latest["versions"] = [{k: v[k] for k in ("folder", "created", "fit", "match_before", "match_after", "status", "job_version")}
+                              for v in reversed(vs[:-1])]
+        latest["n_versions"] = len(vs)
+        out.append(latest)
     out.sort(key=lambda r: r["created"] or r["updated"], reverse=True)
     return out
+
+
+def job_version(folder) -> tuple:
+    """(this CV's version number for its job, how many versions the job has)."""
+    if not folder:
+        return 1, 1
+    apps = all_apps()
+    me = next((r for r in apps if r["folder"] == folder), None)
+    if not me:
+        return 1, 1
+    return me["job_version"], sum(1 for r in apps if r["job_key"] == me["job_key"])
 
 
 def folder_payload(folder: str):
@@ -533,7 +630,9 @@ def folder_payload(folder: str):
     url = lambda k: f"/applications/{quote(folder)}/{quote(f[k])}" if k in f and (d / f[k]).exists() else None
     data = json.loads((d / f["analysis"]).read_text(encoding="utf-8")) if url("analysis") else {"scores": {}}
     kit = json.loads((d / "kit.json").read_text(encoding="utf-8")) if (d / "kit.json").exists() else None
+    jv, jn = job_version(folder)
     return {"run_id": a.get("run_id", ""), "folder": folder, "readonly": True, "version": a.get("version", 1),
+            "job_version": jv, "job_versions": jn,
             "mode": a.get("mode", "docx"), "converted": False, "status": a.get("status", "not_applied"),
             "updated": a.get("updated", ""), "jd_url": a.get("jd_url", ""),
             "jd_text": (d / f["job"]).read_text(encoding="utf-8") if url("job") else "", "data": data, "kit": kit,
@@ -547,9 +646,31 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "
         ".pdf": "application/pdf", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
 
 
+SLOW_LOG = DATA / "slow_requests.log"
+SLOW_MS = 1500
+
+
 class Handler(BaseHTTPRequestHandler):
+    timeout = 60                    # a stalled browser connection can't hold a server thread forever
+
     def log_message(self, fmt, *args):
         pass
+
+    def handle_one_request(self):
+        """Every request runs on its own thread (ThreadingHTTPServer); slow ones are logged with their timing
+        to data/slow_requests.log, so a page that hangs can be traced."""
+        t0 = time.time()
+        try:
+            super().handle_one_request()
+        finally:
+            ms = (time.time() - t0) * 1000
+            if ms >= SLOW_MS and getattr(self, "command", None):
+                try:
+                    with SLOW_LOG.open("a", encoding="utf-8") as f:
+                        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {ms:7.0f} ms  {self.command} {urlparse(self.path).path}"
+                                f"  threads={threading.active_count()}\n")
+                except Exception:
+                    pass
 
     def send_json(self, obj, code=200):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -901,13 +1022,18 @@ def migrate_runs():
             traceback.print_exc()
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True           # one thread per request: a slow AI call never blocks page loads
+    request_queue_size = 64         # room for bursts of polling requests (the default backlog is 5)
+
+
 def main():
     migrate_runs()
     if JOB_SCOUT:          # background job checking only runs when job search is switched on
         SCOUT.start()
     if not (engine.claude_exe() or any(p["available"] for p in engine.providers_status())):
         raise SystemExit("No AI available: install/log in to the claude CLI or add an API key to .env (see .env.example).")
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    server = Server(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}"
     print(f"Atelier running at {url}  (Ctrl+C to stop)")
     if not os.environ.get("CV_TAILOR_NO_BROWSER"):

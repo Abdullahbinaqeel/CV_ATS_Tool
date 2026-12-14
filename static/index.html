@@ -235,7 +235,7 @@
       <path d="M16.2 30.5 H31.8" style="stroke:var(--g2)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0.01 4.2" fill="none"/>
       <circle cx="24" cy="9" r="5.2" style="fill:var(--card);stroke:var(--g2)" stroke-width="3.6"/></svg>
     <span class="wm">atelier<em>.</em></span></h1><span class="sub">Your CV, crafted to fit every job.</span>
-  <nav><button class="scout-only" data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button class="scout-only" data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Job filters, your profile, AI engines">Settings</button><span class="navglide"></span></nav>
+  <nav><button class="scout-only" data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button class="scout-only" data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Your profile and AI engines">Settings</button><span class="navglide"></span></nav>
   <!-- Border colour picker: replaced by the theme menu (static/theme.js). Kept, hidden. -->
   <div class="palwrap hidden" id="palWrap" style="display:none">
     <button class="iconbtn" id="palBtn" title="Border colour (dark mode)"></button>
@@ -343,7 +343,7 @@
           <div><div class="role" id="role"></div><div class="meta" id="runMeta"></div></div>
           <a class="dl postl" id="postingLink" target="_blank" rel="noopener" style="margin-left:auto">Job posting <span>↗</span></a>
           <select id="status" title="Application status">
-            <option value="not_applied">Not applied yet</option><option value="applied">Applied</option>
+            <option value="not_applied">Not applied</option><option value="applied">Applied</option>
             <option value="interview">Interview</option><option value="offer">Offer</option><option value="rejected">Rejected</option>
           </select>
         </div>
@@ -371,8 +371,8 @@
             <div class="score"><div class="t">ATS check</div><div class="n" id="sAts"></div><div class="t" id="sAtsT"></div></div>
           </div>
           <details><summary>How are these numbers calculated?</summary>
-            <p class="note"><b>CV match</b> is calculated by code, not guessed by the AI: the share of the job's keywords (important ones count 3×, preferred 2×, nice-to-have 1×) that actually appear in your CV text, before and after tailoring. That is what an ATS keyword filter sees.<br>
-            <b>Job fit</b> is the share of the job's requirements your background meets (required count double; partly met counts half). Rewording can't change it. Only real experience can, so it stays the same before and after.<br>
+            <p class="note"><b>CV match</b> is calculated by code, not guessed by the AI: the share of the job's keywords (important ones count 3×, preferred 2×, nice-to-have 1×) that actually appear in your CV text, before and after tailoring. That is what an ATS keyword filter sees. The AI lists the job's keywords once per job and Atelier saves that list, so tailoring for the same job again is scored against the same keywords. The job title itself is not counted.<br>
+            <b>Job fit</b> is the share of the job's requirements your background meets (required count double; partly met counts half). Rewording can't change it. Only real experience can, so it stays the same before and after. The checklist is also saved per job, so it stays the same until your CV or profile changes.<br>
             <b>ATS check</b> runs rule-based checks on the final file (contact details, standard headings, text boxes, tables, length, date formats and more).</p></details>
 
           <h3>Job fit</h3>
@@ -586,6 +586,7 @@ function goView(v, side) {
   ['tailor', 'apps', 'scout', 'settings'].forEach(k => $('view' + k[0].toUpperCase() + k.slice(1)).classList.toggle('hidden', k !== v));
   if (side) setSide(side);
   markNav();
+  $('sideBtn').classList.toggle('offview', v !== 'tailor');      // the panel only exists on the Tailor page
   if (v === 'apps') loadApps();
   if (v === 'scout') loadScout();
   if (v === 'settings') loadSettingsView();
@@ -667,7 +668,7 @@ async function loadState(renderLast) {
     $('baseBox').classList.toggle('hidden', !st.last);
     if (renderLast && st.settings && !st.settings.setup.done) setTimeout(openSetup, 0);
     if (st.last) {
-      $('lastInfo').textContent = `(${[st.last.data.job_title, st.last.data.company].filter(Boolean).join(' · ')}, v${st.last.version}, ${st.last.updated})`;
+      $('lastInfo').textContent = `(${[st.last.data.job_title, st.last.data.company].filter(Boolean).join(' · ')}, v${st.last.job_version || 1}, ${st.last.updated})`;
       if (renderLast) {
         render(st.last);
         $('jdText').value = st.last.jd_text || '';
@@ -846,7 +847,7 @@ function render(res, tab) {
   const d = res.data, sc = d.scores || {}, kws = d.keywords || [];
   $('results').classList.remove('hidden'); $('emptyCard').classList.add('hidden');
   $('role').textContent = [d.job_title, d.company].filter(Boolean).join(' · ') || 'Tailored CV';
-  $('runMeta').innerHTML = [`Version ${res.version}`, res.updated, d.engine || '', res.mode === 'docx' ? (res.converted ? 'Converted from PDF' : 'Your Word formatting') : 'Clean ATS template']
+  $('runMeta').innerHTML = [`Version ${res.job_version || 1}` + (res.job_versions > 1 ? ` of ${res.job_versions}` : '') + (res.version > 1 ? ` · edited ${res.version - 1}×` : ''), res.updated, d.engine || '', res.mode === 'docx' ? (res.converted ? 'Converted from PDF' : 'Your Word formatting') : 'Clean ATS template']
     .filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
   $('status').value = res.status || 'not_applied'; drawApplied();
   $('postingLink').classList.toggle('hidden', !/^https?:/.test(res.jd_url || ''));
@@ -860,7 +861,7 @@ function render(res, tab) {
   $('sReq').textContent = `${sc.req_met} of ${sc.req_total} requirements met` + (sc.req_partial ? `, ${sc.req_partial} partly` : '');
   const ats = d.ats || [], bad = ats.filter(a => a.status === 'fail').length, warn = ats.filter(a => a.status === 'warn').length;
   $('sAts').textContent = bad ? `${bad} issue${bad > 1 ? 's' : ''}` : warn ? `${warn} tip${warn > 1 ? 's' : ''}` : 'Clean';
-  $('sAtsT').textContent = `${ats.filter(a => a.status === 'ok').length} checks passed`;
+  $('sAtsT').textContent = atsSummary(ats);
 
   // fit
   $('fitScore').textContent = fit == null ? '-' : fit;
@@ -1010,16 +1011,19 @@ async function refreshCount() {
 async function loadApps() {
   const runs = await refreshCount();
   const c = {}; runs.forEach(r => c[r.status] = (c[r.status] || 0) + 1);
-  $('counts').innerHTML = `<div><b>${runs.length}</b><span>Tailored CVs</span></div>` +
+  const cvs = runs.reduce((n, r) => n + (r.n_versions || 1), 0);
+  $('counts').innerHTML = `<div><b>${runs.length}</b><span>${runs.length === 1 ? 'Job' : 'Jobs'}${cvs > runs.length ? ` · ${cvs} CVs` : ''}</span></div>` +
     ['applied', 'interview', 'offer', 'rejected'].map(s => `<div><b>${c[s] || 0}</b><span>${STATUS[s]}</span></div>`).join('');
   $('appsEmpty').textContent = runs.length ? '' : 'Nothing yet. Tailor your CV for a job and it shows up here.';
   $('appsTable').innerHTML = runs.map(r => `<tr>
       <td>${esc((r.created || r.updated || '').slice(0, 10))}</td>
-      <td><b>${esc(r.job_title || '-')}</b>${r.jd_url ? ` <a href="${esc(r.jd_url)}" target="_blank" class="note">posting ↗</a>` : ''}</td>
+      <td><b>${esc(r.job_title || '-')}</b>${r.jd_url ? ` <a href="${esc(r.jd_url)}" target="_blank" class="note">posting ↗</a>` : ''}
+        ${(r.versions || []).length ? `<details class="vers"><summary>Version ${r.n_versions} · ${plural(r.versions.length, 'older version')}</summary>${r.versions.map(o =>
+          `<button class="link" data-open="${esc(o.folder)}">v${o.job_version} · ${esc((o.created || '').slice(0, 10))} · fit ${o.fit == null ? '-' : o.fit + '%'} · match ${o.match_after ?? '-'}%</button>`).join('')}</details>` : ''}</td>
       <td>${esc(r.company || '-')}</td>
-      <td>${r.fit == null ? '-' : r.fit + '%'}</td>
-      <td>${r.match_before ?? '-'}% → <b>${r.match_after ?? '-'}%</b></td>
-      <td><select data-run="${esc(r.folder)}" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+      <td data-l="Fit">${r.fit == null ? '-' : r.fit + '%'}</td>
+      <td data-l="CV match">${r.match_before ?? '-'}% → <b>${r.match_after ?? '-'}%</b></td>
+      <td data-l="Status"><select data-run="${esc(r.folder)}" style="width:auto">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
       <td style="white-space:nowrap"><button class="ghost" data-open="${esc(r.folder)}" style="padding:6px 12px">Open</button>
         <button class="ghost" data-dir="${esc(r.folder)}" style="padding:6px 12px" title="Open this folder in Explorer">${ICON.folder}</button></td></tr>`).join('');
   document.querySelectorAll('#appsTable select').forEach(s => s.onchange = () => post('/api/run-status', { folder: s.dataset.run, status: s.value }).then(loadApps));
@@ -1034,6 +1038,12 @@ async function loadApps() {
 }
 
 function alertBox(msg) { console.log(msg); }
+function plural(n, w) { return `${n} ${w}${n === 1 ? '' : 's'}`; }
+// One wording for the ATS count everywhere: info items are notes, not passed checks.
+function atsSummary(ats) {
+  const checks = ats.filter(a => a.status !== 'info'), ok = checks.filter(a => a.status === 'ok').length, notes = ats.length - checks.length;
+  return `${ok} of ${checks.length} checks passed` + (notes ? ` · ${plural(notes, 'note')}` : '');
+}
 $('openAppsDir').onclick = () => post('/api/open-folder', {});
 
 // ---------- side panel + theme
@@ -1044,7 +1054,7 @@ function setCollapsed(on) {
   $('sideBtn').title = on ? 'Show the input panel' : 'Hide the input panel';
 }
 $('sideBtn').onclick = () => {
-  if ($('viewTailor').classList.contains('hidden')) goView('tailor');
+  if ($('viewTailor').classList.contains('hidden')) return;
   setCollapsed(!document.body.classList.contains('collapsed'));
 };
 setCollapsed(localStorage.getItem('cvt-collapsed') === '1');
@@ -1206,8 +1216,8 @@ function collapsible(head, key, defOpen, summary) {
     'Why you fit': ['why', () => plural(document.querySelectorAll('#strengths li').length, 'reason')],
     'Requirements checklist': ['req', () => `${document.querySelectorAll('#reqTable .rq-met').length} of ${rows('reqTable').length} met`],
     'ATS check': ['ats', () => {
-      const bad = document.querySelectorAll('#atsTable .p-fail, #atsTable .p-warn').length;
-      return bad ? plural(bad, 'thing') + ' to fix' : `All ${rows('atsTable').length} passed`;
+      const ats = (current && current.data.ats) || [], bad = ats.filter(a => a.status === 'fail' || a.status === 'warn').length;
+      return bad ? plural(bad, 'thing') + ' to fix' : atsSummary(ats);
     }],
   };
   ov.forEach(h => { const m = OV[h.textContent.trim()]; if (m) collapsible(h, m[0], false, m[1]); });
@@ -1327,6 +1337,8 @@ const PREF_FIELDS = [
   ['scan.passive', 'Extension: also send jobs I just open', 'bool'],
   ['scan.deep_check', 'Deep-check good jobs with the deep engine', 'bool'],
 ];
+const NUM_RANGE = { 'prefs.years_experience':[0, 50, 0.1], 'prefs.years_slack':[0, 20, 0.1], 'prefs.threshold':[0, 100, 1],
+  'prefs.deep_min':[0, 100, 1], 'prefs.max_age_days':[1, 365, 1], 'scan.max_per_scan':[1, 200, 1] };
 const ENG_FIELDS = [['engines.screen', 'Screening (fast, every job)'], ['engines.deep', 'Deep check (good jobs only)'], ['engines.tailor', 'Tailoring + profile']];
 const getP = (o, path) => path.split('.').reduce((a, k) => a && a[k], o);
 const fid = (path, pre = 'f_') => pre + path.replace('.', '_');
@@ -1335,7 +1347,8 @@ function fieldHtml([path, label, type, hint], pre = 'f_') {
   const wide = ['list', 'text'].includes(type) ? 'full' : '';
   let input;
   if (type === 'list') input = `<input type="text" id="${id}" value="${esc((v || []).join(', '))}">`;
-  else if (type === 'number') input = `<input type="text" id="${id}" value="${esc(v)}" inputmode="decimal">`;
+  else if (type === 'number') { const [mn, mx, st] = NUM_RANGE[path] || [0, 9999, 1];
+    input = `<input type="number" id="${id}" value="${esc(v)}" min="${mn}" max="${mx}" step="${st}" inputmode="decimal">`; }
   else if (type === 'bool') return `<label class="radio full"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}><span>${label}</span></label>`;
   else if (type === 'modes') input = `<div id="${id}">${['remote', 'hybrid', 'onsite'].map(m => `<label class="note" style="margin-right:12px"><input type="checkbox" value="${m}" ${(v || []).includes(m) ? 'checked' : ''}> ${m}</label>`).join('')}</div>`;
   else input = `<input type="text" id="${id}" value="${esc(v)}">`;
@@ -1345,7 +1358,7 @@ function engineOptions(sel) {
   const provs = (ST && ST.providers) || [], claude = ST && ST.engines.claude;
   const cl = [['', 'Claude (Claude Code default)'], ['opus', 'Claude Opus'], ['sonnet', 'Claude Sonnet'], ['haiku', 'Claude Haiku']];
   return `<optgroup label="Claude Code">${cl.map(([v, l]) => `<option value="${v}" ${claude ? '' : 'disabled'} ${v === sel ? 'selected' : ''}>${l}</option>`).join('')}</optgroup>
-    <optgroup label="API keys from .env">${provs.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>${esc(p.label)}${p.available ? ' · ' + esc(p.model) : ' (no key: add ' + esc(p.key) + ')'}</option>`).join('')}</optgroup>`;
+    <optgroup label="API keys from .env">${provs.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''} ${p.available ? '' : 'disabled'}>${esc(p.label)}${p.available ? ' · ' + esc(p.model) : ' (add ' + esc(p.key) + ' to .env)'}</option>`).join('')}</optgroup>`;
 }
 const BASIC_PREFS = ['prefs.title_keywords', 'prefs.locations', 'prefs.work_modes', 'prefs.years_experience', 'prefs.threshold'];
 function drawSettings() {
@@ -1361,6 +1374,11 @@ function readSettings() {
     const el = $(fid(path));
     if (type === 'bool') put(path, el.checked);
     else if (type === 'modes') put(path, [...el.querySelectorAll('input:checked')].map(i => i.value));
+    else if (type === 'number') {
+      const [mn, mx] = NUM_RANGE[path] || [0, 9999], n = parseFloat(el.value);
+      if (isNaN(n) || n < mn || n > mx) { el.focus(); throw new Error(`"${PREF_FIELDS.find(f => f[0] === path)[1]}" must be a number from ${mn} to ${mx}.`); }
+      put(path, n);
+    }
     else put(path, el.value);
   });
   ENG_FIELDS.forEach(([path]) => put(path, $(fid(path)).value));

@@ -69,9 +69,24 @@ def verdict(score):
     return "strong" if score >= 80 else "good" if score >= 65 else "partial" if score >= 45 else "weak"
 
 
+_LEVEL = re.compile(r"^(senior|sr|junior|jr|lead|principal|staff|mid|mid level|associate)\s+")
+
+
+def _title_key(s: str) -> str:
+    return _LEVEL.sub("", _norm(s or "").strip(" .,"))
+
+
+def drop_title_keywords(keywords: list, job_title: str) -> list:
+    """The job title is what the role is called, not a skill: leave it out of keyword matching."""
+    t = _title_key(job_title)
+    if not t:
+        return list(keywords or [])
+    return [k for k in keywords or [] if all(_title_key(v) != t for v in [k.get("term", "")] + list(k.get("variants") or []))]
+
+
 def score_result(data: dict, before_text: str, after_text: str, pages_before=None, pages_after=None) -> dict:
     """Fill data['scores'] and set every keyword's status from what is really in the texts."""
-    kws = data.get("keywords") or []
+    data["keywords"] = kws = drop_title_keywords(data.get("keywords"), data.get("job_title"))
     mb, hb = keyword_match(kws, before_text)
     ma, ha = keyword_match(kws, after_text)
     for k, b, a in zip(kws, hb, ha):
@@ -176,6 +191,7 @@ def ats_check(text: str, docx_path: Path | None = None, pages_before=None, pages
     if keywords:
         missing_high = [k["term"] for k in keywords if k.get("importance") == "high" and k.get("status") == "missing"]
         if missing_high:
-            add("info", f"{len(missing_high)} important keyword(s) not in your CV", ", ".join(missing_high[:8]) +
-                ". Add them only if they are true for you.")
+            one = len(missing_high) == 1
+            add("info", f"{len(missing_high)} important keyword{'' if one else 's'} not in your CV", ", ".join(missing_high[:8]) +
+                (". Add it only if it is true for you." if one else ". Add them only if they are true for you."))
     return checks
