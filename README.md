@@ -1,4 +1,6 @@
-# CV Tailor
+# Sur Mesure
+
+*Your CV, made to measure for every job. (Formerly "CV Tailor".)*
 
 Upload your CV and a job (link or text). The AI rewrites your CV for that job **in your own format**, tells you honestly how well you fit, and writes your application kit.
 

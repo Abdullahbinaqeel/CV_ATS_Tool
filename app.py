@@ -1,4 +1,4 @@
-"""CV Tailor - local web app that tailors a CV to a job with Claude Code or NVIDIA Nemotron.
+"""Sur Mesure (formerly CV Tailor) - local web app that tailors a CV to a job with Claude Code or NVIDIA Nemotron.
 
 Run:  python app.py   (or start.bat)  ->  http://localhost:8765
 Word CVs are edited in place, so the original formatting is kept exactly.
@@ -814,7 +814,7 @@ def main():
         raise SystemExit("No AI available: install/log in to the claude CLI or add an API key to .env (see .env.example).")
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}"
-    print(f"CV Tailor running at {url}  (Ctrl+C to stop)")
+    print(f"Sur Mesure running at {url}  (Ctrl+C to stop)")
     if not os.environ.get("CV_TAILOR_NO_BROWSER"):
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:

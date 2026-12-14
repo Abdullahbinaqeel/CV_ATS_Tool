@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CV Tailor</title>
+<title>Sur Mesure · CVs made to measure</title>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <meta name="theme-color" content="#ffffff">
 <script>
@@ -228,16 +228,13 @@
 <body class="no-scout">
 <header>
   <button class="iconbtn" id="sideBtn" title="Show / hide the input panel"></button>
-  <!-- old logo: <img src="/static/logo.svg" alt=""> <h1>CV Tailor</h1> -->
-  <h1 class="brand" style="margin:0" aria-label="CV Tailor">
+  <!-- old logo: <img src="/static/logo.svg" alt=""> <h1>Sur Mesure</h1> -->
+  <h1 class="brand" style="margin:0" aria-label="Sur Mesure">
     <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandG" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" style="stop-color:var(--g1)"/><stop offset=".55" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs>
-      <g transform="rotate(-18 24 24)">
-        <path d="M24 3.5 L39 16.5 V40 a4.5 4.5 0 0 1 -4.5 4.5 H13.5 A4.5 4.5 0 0 1 9 40 V16.5 Z" fill="url(#brandG)" stroke="url(#brandG)" stroke-width="3" stroke-linejoin="round"/>
-        <circle cx="24" cy="15.5" r="3.2" style="fill:var(--card)"/>
-        <path d="M17 31.5l5 5 9.5-10.5" fill="none" style="stroke:var(--onacc)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-      </g></svg>
-    <span class="wm">cv<em>tailor</em></span></h1><span class="sub">Tailor your CV to any job. Keeps your formatting, stays honest.</span>
+      <path d="M32.5 13.5 A9.2 9.2 0 1 0 24 24 A9.2 9.2 0 1 1 15.5 34.5" fill="none" stroke="url(#brandG)" stroke-width="7" stroke-linecap="round"/>
+      <path d="M32.5 13.5 A9.2 9.2 0 1 0 24 24 A9.2 9.2 0 1 1 15.5 34.5" fill="none" style="stroke:var(--card)" stroke-width="2.3" stroke-dasharray="0.01 3.6" stroke-linecap="round" opacity=".95"/></svg>
+    <span class="wm"><span class="wm1">sur</span><em>mesure</em></span></h1><span class="sub">Your CV, made to measure for every job.</span>
   <nav><button class="scout-only" data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button class="scout-only" data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Job filters, your profile, AI engines">Settings</button></nav>
   <!-- Border colour picker: replaced by the theme menu (static/theme.js). Kept, hidden. -->
   <div class="palwrap hidden" id="palWrap" style="display:none">
@@ -446,7 +443,7 @@
       <div><b>1. Search a job site</b><div class="note">Opens a search for the jobs in your Settings.</div>
         <div class="sitebtns"><button class="ghost" data-site="linkedin">LinkedIn</button><button class="ghost" data-site="indeed">Indeed</button><button class="ghost" data-site="rozee">Rozee.pk</button></div>
         <div class="note" id="searchFor"></div></div>
-      <div><b>2. Click the CV Tailor icon in Chrome</b><div class="note">On the results page, click the extension icon (puzzle piece 🧩 if it isn't pinned), then <b>Find jobs on this page</b>.</div></div>
+      <div><b>2. Click the Sur Mesure icon in Chrome</b><div class="note">On the results page, click the extension icon (puzzle piece 🧩 if it isn't pinned), then <b>Find jobs on this page</b>.</div></div>
       <div><b>3. See your matches</b><div class="note">Every job is checked against your CV. The ones that fit appear under <a href="#" id="toInbox">Jobs for you</a>.</div></div>
     </div>
     <div class="stat" id="scoutCounts"></div>
@@ -491,7 +488,7 @@
   </div>
   <div class="card full">
     <div class="toprow"><h2>Setup guide</h2></div>
-    <div class="note" style="margin:0 0 10px">Walks you through setting up CV Tailor, step by step.</div>
+    <div class="note" style="margin:0 0 10px">Walks you through setting up Sur Mesure, step by step.</div>
     <button class="ghost" id="rerunSetup">Run the setup guide again</button>
     <button class="ghost" id="rerunTour" style="margin-left:8px">Take the quick tour again</button>
   </div>
@@ -1076,7 +1073,7 @@ function drawInbox() {
   if (!jobs.length) {
     $('inboxList').innerHTML = `<div class="empty" style="padding:30px 10px;font-size:13px"><b style="font-size:15px">No matching jobs yet</b>
       <ol style="text-align:left;margin:10px 0 0;padding-left:20px;line-height:1.7">
-        <li>Click the <b>CV Tailor</b> icon in Chrome's toolbar (puzzle piece 🧩 → pin it).</li>
+        <li>Click the <b>Sur Mesure</b> icon in Chrome's toolbar (puzzle piece 🧩 → pin it).</li>
         <li>Click <b>LinkedIn</b>, <b>Indeed</b> or <b>Rozee.pk</b> there to search for your jobs.</li>
         <li>On the results page, click the icon again → <b>Find jobs on this page</b>.</li></ol>
       <div style="margin-top:10px">Jobs that fit you appear here. Or paste job links on the <a href="#" id="toScout">Find jobs</a> page.</div></div>`;
@@ -1363,7 +1360,7 @@ function drawStep() {
   if (STEPS[id].bind) STEPS[id].bind();
   $('stepBack').style.visibility = W.step ? 'visible' : 'hidden';
   const last = W.step === list.length - 1;
-  $('stepNext').textContent = last ? 'Finish and open CV Tailor' : 'Continue';
+  $('stepNext').textContent = last ? 'Finish and open Sur Mesure' : 'Continue';
   $('stepSkip').classList.toggle('hidden', id !== 'extension');
 }
 $('stepBack').onclick = () => { if (W.step) { W.step--; drawStep(); } };
@@ -1432,7 +1429,7 @@ function suggestPrefs(onlyEmpty) {
 }
 const STEPS = {
   welcome: {
-    html: () => `<h2 class="wt">Welcome to CV Tailor</h2>
+    html: () => `<h2 class="wt">Welcome to Sur Mesure</h2>
       <p class="note" style="font-size:14px">It tailors your CV to each job without changing your formatting or inventing anything, scores your fit honestly, and can find matching jobs for you. Choose how you want to use it (you can change this later with the gear button).</p>
       <div class="choices">
         <div class="choice ${W.mode === 'scout' ? 'on' : ''}" data-mode="scout"><b>Tailor my CV and find jobs for me</b><span>Recommended. A Chrome extension reads jobs on LinkedIn, Indeed and Rozee.pk, the AI screens them against your profile, and the best ones appear in your inbox.</span><small>Needs: your CV, your profile links, job preferences, the extension.</small></div>
@@ -1520,8 +1517,8 @@ const STEPS = {
       const any = claude || provs.some(p => p.available);
       const row = (ok, name, how) => `<tr><td>${ok ? pill('met', 'ready') : pill('not_applied', 'not set')}</td><td><b>${name}</b></td><td class="note">${how}</td></tr>`;
       return `<h2 class="wt">AI engines</h2>
-        <p class="note" style="font-size:14px">CV Tailor needs at least one AI. <b>Claude Code</b> uses your own Claude login (no API key). Other providers need a key in the <b>.env</b> file next to app.py; restart CV Tailor after adding one.</p>
-        ${any ? '' : '<div class="box warn">No AI is available yet. Install Claude Code and log in, or add an API key to .env, then restart CV Tailor.</div>'}
+        <p class="note" style="font-size:14px">Sur Mesure needs at least one AI. <b>Claude Code</b> uses your own Claude login (no API key). Other providers need a key in the <b>.env</b> file next to app.py; restart Sur Mesure after adding one.</p>
+        ${any ? '' : '<div class="box warn">No AI is available yet. Install Claude Code and log in, or add an API key to .env, then restart Sur Mesure.</div>'}
         <table>${row(claude, 'Claude Code', claude ? 'found on this computer' : 'install from claude.com/claude-code and run <code>claude</code> once to log in')}
         ${provs.map(p => row(p.available, esc(p.label), p.available ? esc(p.model) : 'add <code>' + esc(p.key) + '</code> to .env')).join('')}</table>
         <div class="grid2" style="margin-top:8px">
@@ -1531,7 +1528,7 @@ const STEPS = {
         </div><div class="note">If a chosen engine has no key or fails, the next available one is used automatically.</div>`;
     },
     next: async () => {
-      if (!(ST.engines.claude || (ST.providers || []).some(p => p.available))) throw new Error('Set up at least one AI engine first (see above), then restart CV Tailor.');
+      if (!(ST.engines.claude || (ST.providers || []).some(p => p.available))) throw new Error('Set up at least one AI engine first (see above), then restart Sur Mesure.');
       const eng = { tailor: $('wzEngTailor').value };
       if ($('wzEngScreen')) { eng.screen = $('wzEngScreen').value; eng.deep = $('wzEngDeep').value; }
       const r = await post('/api/settings', { patch: { engines: eng } });
@@ -1545,11 +1542,11 @@ const STEPS = {
         <li>Open <b>chrome://extensions</b> in Chrome (or edge://extensions in Edge).</li>
         <li>Turn on <b>Developer mode</b> (top right).</li>
         <li>Click <b>Load unpacked</b> and choose this folder: <code id="wzExtPath">${esc((ST.root || '') + '\\extension')}</code> <button class="copy" data-copy="${esc((ST.root || '') + '\\extension')}">Copy</button></li>
-        <li>Pin the extension and <b>click its icon once</b>: it connects to CV Tailor by itself.</li>
+        <li>Pin the extension and <b>click its icon once</b>: it connects to Sur Mesure by itself.</li>
         <li>On LinkedIn, Indeed or Rozee.pk open a job search and press <b>Scan this page</b>.</li>
       </ol>
       <div id="wzExt" class="box">Waiting for the extension…</div>
-      <p class="note">The extension only reads job pages and only talks to CV Tailor on this computer. It never clicks Apply or fills forms.</p>`,
+      <p class="note">The extension only reads job pages and only talks to Sur Mesure on this computer. It never clicks Apply or fills forms.</p>`,
     bind: () => {
       const tick = async () => {
         if (wizSteps()[W.step] !== 'extension' || $('viewSetup').classList.contains('hidden')) return;
@@ -1602,7 +1599,7 @@ const TOUR = () => {
   const scout = JOB_SCOUT && !(SETTINGS && SETTINGS.setup && SETTINGS.setup.mode === 'manual');
   const nav = (v, side) => `nav button[data-view=${v}]` + (side ? `[data-side=${side}]` : '');
   return [
-    { title: 'Welcome to CV Tailor 👋', text: 'A 30-second tour of where everything is. You can skip it any time.' },
+    { title: 'Welcome to Sur Mesure 👋', text: 'A 30-second tour of where everything is. You can skip it any time.' },
     scout && { sel: nav('tailor', 'inbox'), go: ['tailor', 'inbox'], title: 'Jobs for you',
       text: 'Jobs found by the Chrome extension that fit your CV, best first. Click a job to see why it fits and what is missing, then tailor your CV for it.' },
     { sel: nav('tailor', 'manual'), go: ['tailor', 'manual'], title: 'Tailor a CV',
@@ -1614,7 +1611,7 @@ const TOUR = () => {
     { sel: nav('settings'), go: ['settings'], title: 'Settings',
       text: JOB_SCOUT ? 'Change the jobs you want, your GitHub / portfolio, and which AI is used. You can run the setup guide or this tour again from here.'
         : 'Add your GitHub / portfolio so the AI knows your real skills. You can run the setup guide or this tour again from here.' },
-    scout && { title: 'One last tip', text: 'Pin the CV Tailor icon in Chrome (click the puzzle piece 🧩, then the pin). Click it on any job site to find jobs that fit you.' },
+    scout && { title: 'One last tip', text: 'Pin the Sur Mesure icon in Chrome (click the puzzle piece 🧩, then the pin). Click it on any job site to find jobs that fit you.' },
   ].filter(Boolean);
 };
 const T = { i: 0, steps: [], back: null };
