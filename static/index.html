@@ -347,10 +347,13 @@
             <option value="interview">Interview</option><option value="offer">Offer</option><option value="rejected">Rejected</option>
           </select>
         </div>
-        <div class="nextsteps"><span class="nsl">Next steps</span>
-          <div class="nsgrp"><button id="nsPdf"><i>1</i><span>Download CV</span><small>PDF</small></button><button id="nsWord" class="nsalt" title="Download the Word file">Word</button></div>
-          <button id="nsKit"><i>2</i><span>Cover letter &amp; messages</span></button>
-          <button id="nsApplied"><i>3</i><span>Mark as applied</span></button></div>
+        <div class="nextsteps">
+          <div class="nsc"><i>1</i><div class="nst"><b>Download your CV</b><small>Your tailored CV, ready to send</small></div>
+            <div class="nsb"><button id="nsPdf" title="Download the tailored CV as PDF">PDF</button><button id="nsWord" title="Download the tailored CV as Word">Word</button></div></div>
+          <div class="nsc"><i>2</i><div class="nst"><b>Write to the employer</b><small id="nsKitNote">Cover letter, email and interview prep</small></div>
+            <div class="nsb"><button id="nsKit">Open kit</button></div></div>
+          <div class="nsc" id="nsAppliedCard"><i>3</i><div class="nst"><b>Track it</b><small id="nsAppliedNote">Sent it? Keep track in My applications</small></div>
+            <div class="nsb"><button id="nsApplied"><span>Mark as applied</span></button></div></div></div>
         <div class="tabs">
           <button class="tab on" data-tab="ov">Overview</button>
           <button class="tab" data-tab="cv">Tailored CV</button>
@@ -815,6 +818,8 @@ function drawApplied() {
   const st = $('status').value;
   $('nsApplied').querySelector('span').textContent = st === 'not_applied' ? 'Mark as applied' : $('status').selectedOptions[0].textContent;
   $('nsApplied').classList.toggle('done', st !== 'not_applied');
+  $('nsAppliedCard').classList.toggle('done', st !== 'not_applied');
+  $('nsAppliedNote').textContent = st === 'not_applied' ? 'Sent it? Keep track in My applications' : 'Saved in My applications';
   $('nsApplied').disabled = st !== 'not_applied';
   $('status').dataset.st = st;
 }
@@ -888,6 +893,8 @@ function render(res, tab) {
   const dl = (el, url) => { el.classList.toggle('hidden', !url); if (url) el.href = url + '?download=1'; };
   dl($('dlPdf'), res.pdf_url); dl($('dlDocx'), res.docx_url); dl($('dlTxt'), res.txt_url);
   $('nsPdf').classList.toggle('hidden', !res.pdf_url); $('nsWord').classList.toggle('hidden', !res.docx_url);
+  $('nsKit').textContent = res.kit ? 'Open kit' : 'Create kit';
+  $('nsKitNote').textContent = res.kit ? 'Your cover letter and email are ready' : 'Cover letter, email and interview prep';
   $('hlBox').classList.toggle('hidden', !res.preview_url);
   document.querySelector('#viewSeg [data-v=original]').classList.toggle('hidden', !res.original_pdf_url);
   document.querySelector('#viewSeg [data-v=both]').classList.toggle('hidden', !res.original_pdf_url);

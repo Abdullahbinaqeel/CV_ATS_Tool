@@ -709,3 +709,32 @@ details.q.concern summary i { background:var(--amberbg); color:var(--amber); }
 .mailbtn::before { content:''; width:14px; height:14px; border-radius:3px; flex:none; }
 .mailbtn.gm::before { background:#ea4335; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='M3 7l9 6 9-6'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='M3 7l9 6 9-6'/%3E%3C/svg%3E") center/contain no-repeat; }
 .mailbtn.ol::before { background:#0a64d8; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='M3 7l9 6 9-6'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2'/%3E%3Cpath d='M3 7l9 6 9-6'/%3E%3C/svg%3E") center/contain no-repeat; }
+
+/* ================================================================ NEXT STEPS: three explained step cards with real buttons */
+.nextsteps { display:grid !important; grid-template-columns:repeat(3, 1fr); gap:10px !important; padding:0 !important; background:none !important; border:0 !important; margin:0 0 6px; }
+.nsc { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:14px; background:var(--soft); border:1px solid var(--line); min-width:0; }
+.nsc > i { font-style:normal; flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:12.5px; font-weight:800;
+  background:var(--navon); color:var(--acc); }
+.nst { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.nst b { font-size:13.5px; color:var(--ink); }
+.nst small { font-size:12px; color:var(--mute); line-height:1.35; }
+.nsb { display:flex; gap:6px; flex:none; }
+.nextsteps .nsb button { flex:none; min-width:0 !important; display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:8px 14px !important;
+  border-radius:10px !important; font-size:12.5px; font-weight:700; background:var(--g2) !important; color:var(--onacc) !important; border:0 !important;
+  box-shadow:none !important; transform:none; transition:filter .15s, transform .15s; }
+.nextsteps .nsb button:hover:not(:disabled) { filter:brightness(1.08); transform:translateY(-1px) !important; background:var(--g2) !important; color:var(--onacc) !important; }
+.nextsteps #nsWord { background:var(--card) !important; color:var(--ink) !important; border:1px solid var(--line) !important; }
+.nextsteps #nsWord:hover { background:var(--card) !important; color:var(--ink) !important; border-color:var(--acc2) !important; filter:none; }
+#nsPdf::before, #nsWord::before { content:''; width:13px; height:13px; background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7 10l5 5 5-5M5 20h14'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7 10l5 5 5-5M5 20h14'/%3E%3C/svg%3E") center/contain no-repeat; }
+#nsKit::after { content:'→'; }
+.nsc.done { background:var(--okbg); border-color:var(--okline); }
+.nsc.done > i { background:var(--green); color:#fff; font-size:0; } .nsc.done > i::before { content:'✓'; font-size:13px; }
+.nextsteps #nsApplied.done { background:transparent !important; color:var(--green) !important; border:1px solid var(--okline) !important; cursor:default; }
+@media (max-width:1250px) { .nextsteps { grid-template-columns:1fr; } }
+.nextsteps { align-items:stretch; }
+.nsc { display:grid; grid-template-columns:28px 1fr; grid-template-rows:auto auto; align-items:start; column-gap:12px; row-gap:10px; padding:14px 16px; }
+.nsc > i { grid-row:1; }
+.nst small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nsb { grid-column:2; }
