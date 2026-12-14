@@ -3,13 +3,13 @@
 // - Appearance: Light, Dark or Auto (follows Windows). Saved in this browser only.
 (function () {
   var THEMES = [
-    { id: 'ocean', style: 'Clean', name: 'Ocean', sw: 'linear-gradient(135deg,#1877f2,#00b2ff)' },
-    { id: 'sunset', style: 'Glass', name: 'Sunset', sw: 'linear-gradient(135deg,#f58529,#dd2a7b 55%,#8134af)' },
-    { id: 'emerald', style: 'Bold', name: 'Emerald', sw: 'linear-gradient(135deg,#1ed760,#14833c)' },
-    { id: 'crimson', style: 'Cinema', name: 'Crimson', sw: 'linear-gradient(135deg,#ff3d47,#b20710 70%,#141414)' },
-    { id: 'graphite', style: 'Minimal', name: 'Graphite', sw: 'linear-gradient(135deg,#0f1419,#536471 60%,#e7e9ea)' },
-    { id: 'violet', style: 'Dreamy', name: 'Violet', sw: 'linear-gradient(135deg,#7c3aed,#c026d3)' },
-    { id: 'aurora', style: 'Flow', name: 'Aurora', sw: 'linear-gradient(135deg,#06b6d4,#3b82f6 50%,#6366f1)' },
+    { id: 'ocean', style: 'Clean', name: 'Ocean', sw: '#1877f2' },
+    { id: 'sunset', style: 'Glass', name: 'Sunset', sw: '#e1306c' },
+    { id: 'emerald', style: 'Bold', name: 'Emerald', sw: '#1db954' },
+    { id: 'crimson', style: 'Cinema', name: 'Crimson', sw: '#e50914' },
+    { id: 'graphite', style: 'Minimal', name: 'Graphite', sw: '#272c30' },
+    { id: 'violet', style: 'Dreamy', name: 'Violet', sw: '#7c3aed' },
+    { id: 'aurora', style: 'Flow', name: 'Aurora', sw: '#0ea5e9' },
   ];
   var ls = window.localStorage, root = document.documentElement;
   var ids = THEMES.map(function (t) { return t.id; });

@@ -34,13 +34,20 @@ class Profile:
         try:
             return json.loads((self.dir / "sources.json").read_text(encoding="utf-8"))
         except Exception:
-            return {"github": "", "portfolio": "", "linkedin_text": "", "notes": ""}
+            return {"github": "", "portfolio": "", "linkedin_text": "", "notes": "", "sites": []}
 
     def save_sources(self, src: dict):
         cur = self.sources()
         for k in ("github", "portfolio", "linkedin_text", "notes"):
             if k in src:
                 cur[k] = (src.get(k) or "").strip()
+        if "sites" in src:            # extra websites (blog, Kaggle, Behance, publications...): up to 8, no duplicates
+            seen, sites = set(), []
+            for u in src.get("sites") or []:
+                u = str(u or "").strip()
+                if u and u.lower() not in seen and u.lower() != cur.get("portfolio", "").lower():
+                    seen.add(u.lower()); sites.append(u[:300])
+            cur["sites"] = sites[:8]
         cur["github"] = re.sub(r"^(https?://)?(www\.)?github\.com/", "", cur.get("github", "")).strip("/ ")
         (self.dir / "sources.json").write_text(json.dumps(cur, indent=2, ensure_ascii=False), encoding="utf-8")
         return cur
@@ -93,19 +100,19 @@ class Profile:
                         "homepage": repo.get("homepage") or "", "readme": readme})
         return out
 
-    def gather_portfolio(self, url: str, log=print) -> str:
+    def gather_portfolio(self, url: str, log=print, max_pages: int = PORTFOLIO_PAGES, label="portfolio") -> str:
         if not url:
             return ""
         if not url.startswith("http"):
             url = "https://" + url
         host = urlparse(url).netloc
         seen, queue, texts = set(), [url], []
-        while queue and len(seen) < PORTFOLIO_PAGES:
+        while queue and len(seen) < max_pages:
             u = queue.pop(0).split("#")[0].rstrip("/") or url
             if u in seen:
                 continue
             seen.add(u)
-            log(f"Reading portfolio: {u}")
+            log(f"Reading {label}: {u}")
             try:
                 page = http_get(u)
             except Exception as exc:
@@ -132,6 +139,9 @@ class Profile:
         (self.dir / "raw" / "github.json").write_text(json.dumps(repos, indent=2, ensure_ascii=False), encoding="utf-8")
         portfolio = self.gather_portfolio(src.get("portfolio", ""), log)
         (self.dir / "raw" / "portfolio.txt").write_text(portfolio, encoding="utf-8")
+        sites = "\n\n".join(t for t in (self.gather_portfolio(u, log, max_pages=3, label="website")[:8000]
+                                       for u in (src.get("sites") or [])[:8]) if t)
+        (self.dir / "raw" / "sites.txt").write_text(sites, encoding="utf-8")
         gh_text = "\n\n".join(
             f"### {r['name']} ({r['url']})  lang={r['language']} stars={r['stars']} pushed={r['pushed']} topics={','.join(r['topics'])}\n"
             f"{r['description']}\n{r['readme']}" for r in repos)
@@ -139,6 +149,9 @@ class Profile:
                  "<cv>\n" + (cv_text or "(no CV uploaded)") + "\n</cv>",
                  "<github>\n" + (gh_text or "(none)") + "\n</github>",
                  "<portfolio>\n" + (portfolio or "(none)") + "\n</portfolio>",
+                 "<other_websites>  (extra pages the candidate added: use ONLY what is about this candidate and "
+                 "strengthens the profile with real evidence; ignore anything unrelated, unverifiable or unflattering)\n"
+                 + (sites or "(none)") + "\n</other_websites>",
                  "<linkedin_profile_text>\n" + (src.get("linkedin_text") or "(none)") + "\n</linkedin_profile_text>",
                  "<candidate_notes>  (true facts the candidate added)\n" + (src.get("notes") or "(none)") + "\n</candidate_notes>",
                  "Return the JSON now."]
@@ -155,6 +168,7 @@ class Profile:
         data["engine"] = engine.engine_label(used)
         data["sources"] = {"github": src.get("github"), "portfolio": src.get("portfolio"),
                            "repos": len(repos), "portfolio_chars": len(portfolio),
+                           "sites": len(src.get("sites") or []),
                            "linkedin": bool(src.get("linkedin_text")), "notes": bool(src.get("notes"))}
         (self.dir / "profile.json").write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         (self.dir / "summary.md").write_text(to_markdown(data), encoding="utf-8")

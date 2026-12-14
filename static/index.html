@@ -230,13 +230,12 @@
   <button class="iconbtn" id="sideBtn" title="Show / hide the input panel"></button>
   <!-- old logo: <img src="/static/logo.svg" alt=""> <h1>Atelier</h1> -->
   <h1 class="brand" style="margin:0" aria-label="Atelier">
-    <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandG" gradientUnits="userSpaceOnUse" x1="8" y1="4" x2="40" y2="44">
-      <stop offset="0" style="stop-color:var(--g1)"/><stop offset=".55" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs>
-      <path d="M24 11 L11.5 41 M24 11 L36.5 41" stroke="url(#brandG)" stroke-width="6" stroke-linecap="round" fill="none"/>
-      <path d="M16.2 30.5 H31.8" stroke="url(#brandG)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0.01 4.2" fill="none"/>
-      <circle cx="24" cy="9" r="5.2" style="fill:var(--card)" stroke="url(#brandG)" stroke-width="3.6"/></svg>
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M24 11 L11.5 41 M24 11 L36.5 41" style="stroke:var(--g2)" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <path d="M16.2 30.5 H31.8" style="stroke:var(--g2)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0.01 4.2" fill="none"/>
+      <circle cx="24" cy="9" r="5.2" style="fill:var(--card);stroke:var(--g2)" stroke-width="3.6"/></svg>
     <span class="wm">atelier<em>.</em></span></h1><span class="sub">Your CV, crafted to fit every job.</span>
-  <nav><button class="scout-only" data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button class="scout-only" data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Job filters, your profile, AI engines">Settings</button></nav>
+  <nav><button class="scout-only" data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button class="scout-only" data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Job filters, your profile, AI engines">Settings</button><span class="navglide"></span></nav>
   <!-- Border colour picker: replaced by the theme menu (static/theme.js). Kept, hidden. -->
   <div class="palwrap hidden" id="palWrap" style="display:none">
     <button class="iconbtn" id="palBtn" title="Border colour (dark mode)"></button>
@@ -336,7 +335,7 @@
       Upload your CV, paste a job link, and press “Tailor my CV”. You get:
       <ul><li>A rewritten CV in <b>your own format</b> (Word + PDF)</li><li>Real before/after match scores and a job-fit check</li>
       <li>Red alerts for requirements you don't meet</li><li>An ATS check, a cover letter, recruiter messages and interview prep</li></ul></div></div>
-    <div class="card progress" id="progress"><div class="spinner"></div><div id="step">Working...</div><div class="note" id="elapsed"></div></div>
+    <div class="card progress" id="progress"><div class="spinner"></div><div id="step">Working...</div><div class="pbar"><i></i></div><div class="note hidden" id="elapsed"></div></div>
 
     <div id="results" class="hidden">
       <div class="card">
@@ -497,6 +496,10 @@
     <div class="note" style="margin:0 0 6px">Your CV plus these links tell the AI what you can really do. It is used to check your fit for each job, and to add proven skills your CV doesn't mention yet.</div>
     <label class="lbl">GitHub username</label><input type="text" id="pGithub" placeholder="your-username">
     <label class="lbl">Portfolio website</label><input type="text" id="pPortfolio" placeholder="https://...">
+    <label class="lbl">More websites <small class="note">(blog, Kaggle, Behance, Medium, a product you built, a publication...)</small></label>
+    <div id="pSites"></div>
+    <button class="addsite" id="addSite" type="button"><b>+</b> Add a website</button>
+    <div class="note" style="margin-top:6px">Only what is about you and adds real proof of your skills is used. Anything else on these pages is ignored.</div>
     <label class="lbl">LinkedIn profile text <small class="note">(LinkedIn blocks automatic reading: open your profile, select all, paste)</small></label>
     <textarea id="pLinkedin" rows="3" placeholder="Paste your LinkedIn About / Experience / Skills text"></textarea>
     <label class="lbl">Extra true facts not in your CV</label>
@@ -565,7 +568,15 @@ let curView = 'tailor';
 function markNav() {
   document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on',
     x.dataset.view === curView && (!x.dataset.side || x.dataset.side === sideMode)));
+  glideNav();
 }
+function glideNav() {             // slide the highlight under the active page
+  const on = document.querySelector('nav button.on'), g = document.querySelector('.navglide');
+  if (!g) return;
+  g.style.opacity = on ? 1 : 0;
+  if (on) { g.style.left = on.offsetLeft + 'px'; g.style.width = on.offsetWidth + 'px'; }
+}
+window.addEventListener('resize', glideNav); setTimeout(glideNav, 300);
 function goView(v, side) {
   if (!JOB_SCOUT && (v === 'scout' || side === 'inbox')) { v = 'tailor'; side = 'manual'; }   // job search is off
   curView = v;
@@ -622,6 +633,7 @@ async function doFetch() {
   try {
     const j = await post('/api/fetch-job', { url });
     $('jdText').value = j.text;
+    KW.seenJd = j.text.trim(); loadKeywords(false);        // skills show up right away
     $('fetchNote').textContent = `✓ Got it from ${j.source}: ${[j.title, j.company].filter(Boolean).join(' · ')}`;
     return true;
   } catch (e) { $('fetchNote').textContent = ''; showErr(e.message); return false; }
@@ -691,21 +703,42 @@ $('model').onchange = () => { localStorage.setItem('cvt-model', $('model').value
 
 // ---------- jobs
 let timer = null;
-function busy(on, step) {
+// Friendly messages shown while the AI works, in the order the work really happens; each stays 5-10 s.
+const BUSY_MSGS = {
+  tailor: ['Opening your CV...', 'Reading the job description...', 'Spotting what this employer cares about most...',
+    'Picking out the must-have skills...', 'Lining up your experience with the job...', 'Finding your strongest matching projects...',
+    'Checking which keywords your CV already has...', 'Choosing the best words for each bullet...', 'Rewriting your summary for this role...',
+    'Moving your most relevant work to the top...', 'Sharpening your bullet points...', 'Adding the right keywords, truthfully...',
+    'Keeping every fact exactly as it is...', 'Making sure your layout stays neat...', 'Checking dates, titles and numbers...',
+    'Running the ATS check...', 'Scoring your fit for the job...', 'Looking for anything that could hold you back...',
+    'Polishing the final wording...', 'Almost ready, putting it all together...'],
+  refine: ['Reading your changes...', 'Finding the right places to edit...', 'Updating the wording...', 'Keeping your facts unchanged...',
+    'Re-checking the keywords...', 'Running the ATS check again...', 'Scoring the new version...', 'Almost ready...'],
+  kit: ['Reading the job and your new CV...', 'Planning your cover letter...', 'Writing a strong opening line...',
+    'Matching your wins to their needs...', 'Drafting your recruiter message...', 'Writing a short LinkedIn note...',
+    'Preparing likely interview questions...', 'Writing answers from your real experience...', 'Polishing the tone...', 'Almost ready...'],
+};
+let msgTimer = null;
+function busy(on, step, kind = 'tailor') {
   $('go').disabled = on; $('refineBtn').disabled = on; $('kitBtn').disabled = on;
   $('progress').style.display = on ? 'block' : 'none';
-  clearInterval(timer);
+  clearInterval(timer); clearTimeout(msgTimer);
   if (on) {
-    $('emptyCard').classList.add('hidden'); $('results').classList.add('hidden'); $('step').textContent = step || 'Working...';
-    const t0 = Date.now(); $('elapsed').textContent = '';
-    timer = setInterval(() => { $('elapsed').textContent = Math.round((Date.now() - t0) / 1000) + ' s'; }, 1000);
+    $('emptyCard').classList.add('hidden'); $('results').classList.add('hidden');
+    const list = BUSY_MSGS[kind] || BUSY_MSGS.tailor; let i = 0;
+    const show = () => {
+      $('step').classList.remove('in'); void $('step').offsetWidth;
+      $('step').textContent = list[Math.min(i, list.length - 1)]; $('step').classList.add('in');
+      i = i < list.length - 1 ? i + 1 : list.length - 3 + ((i + 1) % 3);   // after the last one, keep cycling the final three
+      msgTimer = setTimeout(show, 5000 + Math.random() * 5000);
+    };
+    show();
   }
 }
 async function poll(jobId) {
   while (true) {
     await new Promise(r => setTimeout(r, 1500));
     const j = await (await fetch('/api/job/' + jobId)).json();
-    if (j.step) $('step').textContent = j.step;
     if (j.status === 'done') return j.result;
     if (j.status === 'error') throw new Error(j.error);
   }
@@ -750,7 +783,7 @@ async function refine(instruction) {
   if (!instruction || !current) return;
   showErr('');
   try {
-    busy(true, 'Sending your changes...');
+    busy(true, '', 'refine');
     const { job_id } = await post('/api/refine', { run_id: current.run_id, instruction, options: { model: $('model').value } });
     render(await poll(job_id), 'cv');
     $('refineText').value = '';
@@ -765,7 +798,7 @@ $('kitBtn').onclick = async () => {
   if (!current) return;
   showErr('');
   try {
-    busy(true, 'Writing your application kit...');
+    busy(true, '', 'kit');
     const { job_id } = await post('/api/kit', { run_id: current.run_id, options: { model: $('model').value } });
     render(await poll(job_id), 'kit');
   } catch (e) { restoreAfterError(e); }
@@ -833,9 +866,10 @@ function render(res, tab) {
   $('fitSummary').textContent = d.fit_summary || '';
   const flags = [...(d.red_flags || [])].sort((a, b) => (a.severity === 'critical' ? 0 : 1) - (b.severity === 'critical' ? 0 : 1));
   $('flags').innerHTML = flags.length ? flags.map(f => `<div class="flag ${f.severity}">
-      <div class="fh"><span class="fic"></span><b>${f.severity === 'critical' ? 'Red alert' : 'Warning'}</b>${f.area ? `<span class="ftag">${esc(f.area.replace('_', ' '))}</span>` : ''}</div>
-      <div class="fgrid"><div class="fcell"><span>Job asks</span><p>${esc(f.requirement)}</p></div><div class="fcell"><span>Your CV shows</span><p>${esc(f.candidate)}</p></div></div>
-      <div class="fdo"><span>What to do</span><p>${esc(f.advice)}</p></div></div>`).join('')
+      <span class="fic"></span><div class="fbody">
+      <div class="fl"><b>${esc(f.requirement)}</b>${f.area ? `<span class="ftag">${esc(f.area.replace('_', ' '))}</span>` : ''}</div>
+      <div class="fy"><span>You:</span> ${esc(f.candidate)}</div>
+      <details class="fdo"><summary>What to do</summary><p>${esc(f.advice)}</p></details></div></div>`).join('')
     : '<div class="okmsg">✓ No red flags: you meet the stated requirements.</div>';
   $('strengths').innerHTML = (d.strengths || []).map(x => `<li>${esc(x)}</li>`).join('');
   const ord = { unmet:0, partial:1, met:2 };
@@ -925,7 +959,7 @@ function renderKit(res) {
 
 // ---------- applications tracker
 async function refreshCount() {
-  try { const { runs } = await (await fetch('/api/runs')).json(); $('appCount').textContent = runs.length ? `(${runs.length})` : ''; return runs; } catch (e) { return []; }
+  try { const { runs } = await (await fetch('/api/runs')).json(); $('appCount').textContent = runs.length || ''; return runs; } catch (e) { return []; }
 }
 async function loadApps() {
   const runs = await refreshCount();
@@ -1021,7 +1055,7 @@ function markIdeas() { document.querySelectorAll('#ideas [data-idea], #styleIdea
 $('notes').addEventListener('input', markIdeas);
 
 // Keywords from the job (fast AI), "More +" asks for the next ones.
-const KW = { jd: '', list: [], busy: false, err: '', seenJd: '', seenAt: 0 };
+const KW = { jd: '', list: [], busy: false, err: '', seenJd: '', seenAt: 0, next: null, nextFor: '' };
 const kwIdea = t => `Highlight ${t} where my real experience supports it.`;
 function drawIdeas() {
   const words = $('jdText').value.trim().split(/\s+/).filter(Boolean).length;
@@ -1032,22 +1066,30 @@ function drawIdeas() {
     (!KW.busy && words >= 25 ? `<button id="kwMore" class="kwmore">${KW.list.length ? 'More' : 'Find keywords'} <b>+</b></button>` : '');
   markIdeas();
 }
+function kwFetch(jd, exclude) { return post('/api/job-keywords', { jd_text: jd, exclude }).then(r => r.keywords); }
+function prefetchMore() {          // get the next batch ready in the background, so "More +" is instant
+  const jd = KW.jd, key = jd + '|' + KW.list.length;
+  if (!KW.list.length || KW.nextFor === key) return;
+  KW.nextFor = key; KW.next = kwFetch(jd, KW.list.map(k => k.term)).catch(() => null);
+}
 async function loadKeywords(more) {
   const jd = $('jdText').value.trim();
   if (KW.busy || jd.split(/\s+/).filter(Boolean).length < 25) return drawIdeas();
-  if (jd !== KW.jd) { KW.list = []; KW.jd = jd; } else if (!more && KW.list.length) return drawIdeas();
-  KW.busy = true; KW.err = ''; drawIdeas();
+  if (jd !== KW.jd) { KW.list = []; KW.jd = jd; KW.next = null; KW.nextFor = ''; } else if (!more && KW.list.length) return drawIdeas();
+  const ready = more && KW.next && KW.nextFor === jd + '|' + KW.list.length ? KW.next : null;
+  KW.busy = true; KW.err = ''; if (!ready) drawIdeas();
   try {
-    const r = await post('/api/job-keywords', { jd_text: jd, exclude: KW.list.map(k => k.term) });
-    if (KW.jd === jd) KW.list = KW.list.concat(r.keywords);
+    let got = ready ? await ready : null;                       // usually already there: no skeleton shown
+    if (!got) { drawIdeas(); got = await kwFetch(jd, KW.list.map(k => k.term)); }
+    if (KW.jd === jd) KW.list = KW.list.concat(got.filter(k => !KW.list.some(x => x.term.toLowerCase() === k.term.toLowerCase())));
   } catch (e) { KW.err = e.message; }
-  finally { KW.busy = false; drawIdeas(); }
+  finally { KW.busy = false; drawIdeas(); if (KW.jd === jd) prefetchMore(); }
 }
 // Load them by themselves once the job text has settled for a moment.
 setInterval(() => {
   const jd = $('jdText').value.trim();
   if (jd !== KW.seenJd) { KW.seenJd = jd; KW.seenAt = Date.now(); drawIdeas(); return; }
-  if (TOKEN && jd && jd !== KW.jd && !KW.busy && Date.now() - KW.seenAt > 1200) loadKeywords(false);
+  if (TOKEN && jd && jd !== KW.jd && !KW.busy && Date.now() - KW.seenAt > 900) loadKeywords(false);
 }, 600);
 let jobTabPicked = false;
 function formTick() {
@@ -1158,7 +1200,7 @@ async function loadInbox() {
     const c = r.counts, pending = (c.queued || 0) + (c.processing || 0) + (c.needs_page || 0);
     const fresh = inboxJobs.filter(j => j.state === 'shortlisted').length;
     $('inboxCount').textContent = fresh ? `(${fresh})` : '';
-    $('navInbox').textContent = fresh ? `(${fresh})` : '';
+    $('navInbox').textContent = fresh || '';
     const thr = SETTINGS ? SETTINGS.prefs.threshold : 70;
     $('inboxInfo').innerHTML = `Jobs that fit you ${thr}% or more, best first. Click one to see why, then tailor your CV.` +
       (pending ? ` <b>${pending} still being checked…</b>` : '');
@@ -1382,8 +1424,25 @@ async function loadProfile() {
   const r = await api('/api/profile');
   $('pGithub').value = r.sources.github || ''; $('pPortfolio').value = r.sources.portfolio || '';
   $('pLinkedin').value = r.sources.linkedin_text || ''; $('pNotes').value = r.sources.notes || '';
+  drawSites(r.sources.sites || []);
   drawProfile(r.profile);
 }
+// Extra websites: one row each, up to 8.
+function siteRow(v = '') {
+  const d = document.createElement('div'); d.className = 'siterow';
+  d.innerHTML = `<i class="ji ji-link"></i><input type="text" class="psite" placeholder="https://..." value="${esc(v)}"><button type="button" class="link" title="Remove">✕</button>`;
+  d.querySelector('button').onclick = () => { d.remove(); $('addSite').classList.remove('hidden'); };
+  return d;
+}
+function drawSites(list) {
+  $('pSites').innerHTML = ''; list.forEach(u => $('pSites').append(siteRow(u)));
+  $('addSite').classList.toggle('hidden', list.length >= 8);
+}
+$('addSite').onclick = () => {
+  const r = siteRow(); $('pSites').append(r); r.querySelector('input').focus();
+  $('addSite').classList.toggle('hidden', $('pSites').children.length >= 8);
+};
+const siteList = () => [...document.querySelectorAll('.psite')].map(i => i.value.trim()).filter(Boolean);
 function drawProfile(p) {
   $('profVer').textContent = p ? `Built ${fmtVer(p.version)} · ${p.engine || ''}` : 'Not built yet';
   if (!p) { $('profView').innerHTML = ''; return; }
@@ -1397,7 +1456,7 @@ function drawProfile(p) {
 $('buildProfile').onclick = async () => {
   const b = $('buildProfile'); b.disabled = true;
   try {
-    const sources = { github: $('pGithub').value, portfolio: $('pPortfolio').value, linkedin_text: $('pLinkedin').value, notes: $('pNotes').value };
+    const sources = { github: $('pGithub').value, portfolio: $('pPortfolio').value, sites: siteList(), linkedin_text: $('pLinkedin').value, notes: $('pNotes').value };
     const { job_id } = await post('/api/profile/build', { sources });
     while (true) {
       await new Promise(r => setTimeout(r, 1500));

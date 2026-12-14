@@ -309,7 +309,7 @@ PROVIDERS = {
                    "base": "https://generativelanguage.googleapis.com/v1beta/openai", "model_env": "GEMINI_MODEL",
                    "model": "gemini-2.5-flash", "max_tokens": 16000},
     "groq":       {"label": "Groq", "key": "GROQ_API_KEY", "base_env": "GROQ_BASE_URL", "base": "https://api.groq.com/openai/v1",
-                   "model_env": "GROQ_MODEL", "model": "llama-3.3-70b-versatile", "max_tokens": 16000},
+                   "model_env": "GROQ_MODEL", "model": "openai/gpt-oss-120b", "max_tokens": 16000},
     "anthropic":  {"label": "Anthropic API (Claude)", "key": "ANTHROPIC_API_KEY", "base_env": "ANTHROPIC_BASE_URL",
                    "base": "https://api.anthropic.com/v1", "model_env": "ANTHROPIC_MODEL", "model": "claude-sonnet-5-5",
                    "max_tokens": 16000, "native": "anthropic"},
@@ -340,7 +340,7 @@ def _post(url, body, headers, timeout=TIMEOUT, tries=3):
     """POST JSON; waits and retries on rate limits / server errors (honours Retry-After, max 30 s per wait)."""
     data = json.dumps(body).encode("utf-8")
     for i in range(tries):
-        req = urllib.request.Request(url, data, {"Content-Type": "application/json", **headers})
+        req = urllib.request.Request(url, data, {"Content-Type": "application/json", "User-Agent": "cv-tailor/1.0", **headers})  # some APIs (Groq) block the default Python agent
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read().decode("utf-8")
@@ -547,7 +547,9 @@ PROFILE_SYSTEM = """You build a factual knowledge profile of a job seeker from t
 Output ONLY the JSON requested. Every skill must have at least one piece of evidence from the sources given; never
 add a skill, number or employer that the sources do not show. Mark the level honestly: "professional" only if used
 in a paid role on the CV; "project" if only in repos/portfolio/academic work. Skip trivial repos (coursework
-boilerplate, forks, empty READMEs) unless they prove a skill. Merge duplicates (e.g. "Postgres" and "PostgreSQL")."""
+boilerplate, forks, empty READMEs) unless they prove a skill. Merge duplicates (e.g. "Postgres" and "PostgreSQL").
+Other websites the candidate added count only when they are clearly about this candidate and add real, positive
+evidence (a publication, a shipped product, a certificate, a competition result). Ignore anything else from them."""
 
 
 def engine_label(model: str) -> str:

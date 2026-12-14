@@ -261,6 +261,8 @@ Output ONLY the JSON requested. Each term is a skill, tool, method, domain or qu
 by the posting, 1-3 words, written the way the posting writes it. Most important first. No soft filler
 ("team player", "passionate"). Never repeat a term from the exclude list, nor a synonym of one."""
 _KW_CACHE: dict = {}
+_KW_LOCKS: dict = {}
+_KW_GUARD = threading.Lock()
 
 
 def job_keywords(jd_text: str, exclude: list, n: int = 8) -> list:
@@ -269,11 +271,18 @@ def job_keywords(jd_text: str, exclude: list, n: int = 8) -> list:
     if len(jd.split()) < 25:
         raise ValueError("Add the job first (at least a few lines of the description).")
     key = hashlib.sha1((jd + "|" + "|".join(sorted(x.lower() for x in exclude))).encode("utf-8")).hexdigest()
-    if key in _KW_CACHE:
-        return _KW_CACHE[key]
+    with _KW_GUARD:
+        lock = _KW_LOCKS.setdefault(key, threading.Lock())
+    with lock:                       # a second request for the same job waits for the first instead of asking again
+        if key in _KW_CACHE:
+            return _KW_CACHE[key]
+        return _job_keywords_ask(jd, exclude, n, key)
+
+
+def _job_keywords_ask(jd, exclude, n, key) -> list:
     prompt = (f"Exclude these terms (already shown): {', '.join(exclude) or 'none'}\n"
               f"Give the next {n} most important keywords.\n\nJOB POSTING:\n{jd}")
-    engines = engine.chain(SETTINGS.get()["engines"].get("screen") or "groq")
+    engines = engine.chain("groq")            # fastest engine first; the rest are fallbacks
     data, _ = engine.call_chain(engines, KW_SYSTEM, prompt, KW_SCHEMA, CACHE, tag="keywords", timeout=90,
                                 validate=lambda d: d["keywords"][0]["term"])
     seen, out = {x.lower() for x in exclude}, []
@@ -283,6 +292,18 @@ def job_keywords(jd_text: str, exclude: list, n: int = 8) -> list:
             seen.add(t.lower()); out.append({"term": t, "why": str(k.get("why", ""))[:120]})
     _KW_CACHE[key] = out[:n]
     return out[:n]
+
+
+def fetch_job_warm(url: str) -> dict:
+    """Fetch a job posting and start finding its keywords at once, so the skill chips are ready when asked for."""
+    j = fetch_job(url)
+    def warm():
+        try:
+            job_keywords(j.get("text", ""), [])
+        except Exception:
+            pass
+    threading.Thread(target=warm, daemon=True).start()
+    return j
 
 
 def profile_stale() -> bool:
@@ -687,7 +708,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send_json({"error": "bad token"}, 401)
                 return self.scout_post(p, body)
             routes = {"/api/tailor": self.start_tailor, "/api/refine": self.start_refine, "/api/kit": self.start_kit,
-                      "/api/fetch-job": lambda b: self.send_json(fetch_job(b.get("url", ""))),
+                      "/api/fetch-job": lambda b: self.send_json(fetch_job_warm(b.get("url", ""))),
                       "/api/job-keywords": lambda b: self.send_json({"keywords": job_keywords(b.get("jd_text", ""), list(b.get("exclude") or [])[:80])}),
                       "/api/clear-cache": self.clear_cache, "/api/run-status": self.run_status,
                       "/api/open-folder": self.open_folder, "/api/cv": self.upload_cv}
