@@ -953,11 +953,19 @@ function renderKit(res) {
   };
   const words = t => (t || '').trim().split(/\s+/).filter(Boolean).length;
   const email = k.email_full || k.email_body || k.inmail || '';
+  // "Open in Gmail / Outlook": a compose window with the subject and body filled in (and the job's email address, if it gives one)
+  const to = ((res.jd_text || '').match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/) || [''])[0];
+  const q = encodeURIComponent, subj = k.email_subject || '';
+  const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1${to ? '&to=' + q(to) : ''}&su=${q(subj)}&body=${q(email)}`;
+  const outlookUrl = `https://outlook.live.com/mail/0/deeplink/compose?${to ? 'to=' + q(to) + '&' : ''}subject=${q(subj)}&body=${q(email)}`;
+  const mailBtns = `<a class="kdl mailbtn gm" href="${gmailUrl}" target="_blank" rel="noopener" title="Open a new Gmail message with this email filled in">Open in Gmail</a>` +
+    `<a class="kdl mailbtn ol" href="${outlookUrl}" target="_blank" rel="noopener" title="Open a new Outlook message with this email filled in">Open in Outlook</a>`;
   const sections = [
-    { id: 'email', name: 'Email', meta: `${words(k.email_body || k.inmail)} words`, copy: (k.email_subject ? 'Subject: ' + k.email_subject + '\n\n' : '') + email,
+    { id: 'email', name: 'Email', meta: `${words(k.email_body || k.inmail)} words`, copy: (k.email_subject ? 'Subject: ' + k.email_subject + '\n\n' : '') + email, extra: mailBtns,
       html: `<div class="mail"><div class="mrow"><span>Subject</span><b>${esc(k.email_subject || '')}</b>${copyBtn(k.email_subject || '')}</div>
         <div class="mbody">${paras(k.email_body || k.inmail)}</div>
         ${email.replace(k.email_body || k.inmail || '', '').trim() ? `<div class="msig">${linkify(email.replace(k.email_body || k.inmail || '', '').trim()).replace(/\n/g, '<br>')}</div>` : ''}
+        ${to ? `<div class="note" style="margin:0 20px 14px">The job lists <b>${esc(to)}</b>: it is filled in as the recipient.</div>` : ''}
         ${(k.links || []).length ? '' : '<div class="note" style="margin-top:10px">Tip: add your portfolio, GitHub or other websites in Settings → About you and they are added to this email.</div>'}</div>` },
     { id: 'letter', name: 'Cover letter', meta: `${words(k.cover_letter)} words`, copy: k.cover_letter,
       extra: res.cover_docx_url ? `<a class="kdl" href="${res.cover_docx_url}?download=1">Download Word</a>` : '',
