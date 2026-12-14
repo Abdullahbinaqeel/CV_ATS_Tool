@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sur Mesure · CVs made to measure</title>
+<title>Atelier · CVs made to fit every job</title>
 <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
 <meta name="theme-color" content="#ffffff">
 <script>
@@ -228,13 +228,14 @@
 <body class="no-scout">
 <header>
   <button class="iconbtn" id="sideBtn" title="Show / hide the input panel"></button>
-  <!-- old logo: <img src="/static/logo.svg" alt=""> <h1>Sur Mesure</h1> -->
-  <h1 class="brand" style="margin:0" aria-label="Sur Mesure">
-    <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandG" x1="0" y1="0" x2="1" y2="1">
+  <!-- old logo: <img src="/static/logo.svg" alt=""> <h1>Atelier</h1> -->
+  <h1 class="brand" style="margin:0" aria-label="Atelier">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandG" gradientUnits="userSpaceOnUse" x1="8" y1="4" x2="40" y2="44">
       <stop offset="0" style="stop-color:var(--g1)"/><stop offset=".55" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs>
-      <path d="M32.5 13.5 A9.2 9.2 0 1 0 24 24 A9.2 9.2 0 1 1 15.5 34.5" fill="none" stroke="url(#brandG)" stroke-width="7" stroke-linecap="round"/>
-      <path d="M32.5 13.5 A9.2 9.2 0 1 0 24 24 A9.2 9.2 0 1 1 15.5 34.5" fill="none" style="stroke:var(--card)" stroke-width="2.3" stroke-dasharray="0.01 3.6" stroke-linecap="round" opacity=".95"/></svg>
-    <span class="wm"><span class="wm1">sur</span><em>mesure</em></span></h1><span class="sub">Your CV, made to measure for every job.</span>
+      <path d="M24 11 L11.5 41 M24 11 L36.5 41" stroke="url(#brandG)" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <path d="M16.2 30.5 H31.8" stroke="url(#brandG)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0.01 4.2" fill="none"/>
+      <circle cx="24" cy="9" r="5.2" style="fill:var(--card)" stroke="url(#brandG)" stroke-width="3.6"/></svg>
+    <span class="wm">atelier<em>.</em></span></h1><span class="sub">Your CV, crafted to fit every job.</span>
   <nav><button class="scout-only" data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button class="scout-only" data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Job filters, your profile, AI engines">Settings</button></nav>
   <!-- Border colour picker: replaced by the theme menu (static/theme.js). Kept, hidden. -->
   <div class="palwrap hidden" id="palWrap" style="display:none">
@@ -298,16 +299,18 @@
     </div>
     <div class="card" id="optionsCard">
       <h2 id="makeTitle"><span class="stepn" data-n="3"></span><span class="stept">Make it</span></h2>
-      <label class="lbl" style="margin-top:0">Anything to add? <small class="note">(optional, tap an idea)</small></label>
-      <div class="ideas" id="ideas">
+      <label class="lbl" style="margin-top:0">Skills to highlight <small class="note">from this job · tap to add</small></label>
+      <div class="ideas kwideas" id="ideas"></div>
+      <textarea id="notes" rows="2" placeholder="Anything else? e.g. I'm available from March."></textarea>
+      <details class="more"><summary>More options</summary>
+      <label class="lbl">Style</label>
+      <div class="ideas" id="styleIdeas">
         <button data-idea="Emphasise leadership.">Leadership</button>
         <button data-idea="Keep it to one page.">1 page</button>
         <button data-idea="I'm open to relocating.">Open to relocate</button>
         <button data-idea="Put my strongest projects first.">Projects first</button>
         <button data-idea="Use a confident, formal tone.">Formal tone</button>
         <button data-idea="Highlight measurable results.">Show numbers</button></div>
-      <textarea id="notes" rows="2" placeholder="Or write your own, e.g. I'm available from March."></textarea>
-      <details class="more"><summary>More options</summary>
       <label class="lbl">AI model</label>
       <select id="model">
         <optgroup label="Claude Code (your Claude login)" id="ogClaude">
@@ -339,17 +342,16 @@
       <div class="card">
         <div class="topbar">
           <div><div class="role" id="role"></div><div class="meta" id="runMeta"></div></div>
-          <a class="dl" id="postingLink" target="_blank" rel="noopener" style="margin-left:auto">Open job posting ↗</a>
+          <a class="dl postl" id="postingLink" target="_blank" rel="noopener" style="margin-left:auto">Job posting <span>↗</span></a>
           <select id="status" title="Application status">
             <option value="not_applied">Not applied yet</option><option value="applied">Applied</option>
             <option value="interview">Interview</option><option value="offer">Offer</option><option value="rejected">Rejected</option>
           </select>
         </div>
-        <div class="nextsteps"><b>Next:</b>
-          <button class="ghost small" id="nsPdf">1 · Download CV (PDF)</button>
-          <button class="ghost small" id="nsWord">or Word</button>
-          <button class="ghost small" id="nsKit">2 · Cover letter &amp; messages</button>
-          <button class="ghost small" id="nsApplied">3 · Mark as applied</button></div>
+        <div class="nextsteps"><span class="nsl">Next steps</span>
+          <div class="nsgrp"><button id="nsPdf"><i>1</i><span>Download CV</span><small>PDF</small></button><button id="nsWord" class="nsalt" title="Download the Word file">Word</button></div>
+          <button id="nsKit"><i>2</i><span>Cover letter &amp; messages</span></button>
+          <button id="nsApplied"><i>3</i><span>Mark as applied</span></button></div>
         <div class="tabs">
           <button class="tab on" data-tab="ov">Overview</button>
           <button class="tab" data-tab="cv">Tailored CV</button>
@@ -382,7 +384,8 @@
           <h3>Why you fit</h3>
           <ul class="clean" id="strengths"></ul>
           <h3>Requirements checklist</h3>
-          <table><thead><tr><th>Requirement</th><th>Type</th><th>Status</th><th>Evidence</th></tr></thead><tbody id="reqTable"></tbody></table>
+          <div class="reqsum"><div class="reqbar" id="reqBar"></div><div class="reqlegend" id="reqLegend"></div></div>
+          <table class="reqt"><thead><tr><th>Requirement</th><th>Status</th><th>Your evidence</th></tr></thead><tbody id="reqTable"></tbody></table>
           <h3>ATS check</h3>
           <table><tbody id="atsTable"></tbody></table>
         </div>
@@ -459,7 +462,7 @@
       <div><b>1. Search a job site</b><div class="note">Opens a search for the jobs in your Settings.</div>
         <div class="sitebtns"><button class="ghost" data-site="linkedin">LinkedIn</button><button class="ghost" data-site="indeed">Indeed</button><button class="ghost" data-site="rozee">Rozee.pk</button></div>
         <div class="note" id="searchFor"></div></div>
-      <div><b>2. Click the Sur Mesure icon in Chrome</b><div class="note">On the results page, click the extension icon (puzzle piece 🧩 if it isn't pinned), then <b>Find jobs on this page</b>.</div></div>
+      <div><b>2. Click the Atelier icon in Chrome</b><div class="note">On the results page, click the extension icon (puzzle piece 🧩 if it isn't pinned), then <b>Find jobs on this page</b>.</div></div>
       <div><b>3. See your matches</b><div class="note">Every job is checked against your CV. The ones that fit appear under <a href="#" id="toInbox">Jobs for you</a>.</div></div>
     </div>
     <div class="stat" id="scoutCounts"></div>
@@ -504,7 +507,7 @@
   </div>
   <div class="card full">
     <div class="toprow"><h2>Setup guide</h2></div>
-    <div class="note" style="margin:0 0 10px">Walks you through setting up Sur Mesure, step by step.</div>
+    <div class="note" style="margin:0 0 10px">Walks you through setting up Atelier, step by step.</div>
     <button class="ghost" id="rerunSetup">Run the setup guide again</button>
     <button class="ghost" id="rerunTour" style="margin-left:8px">Take the quick tour again</button>
   </div>
@@ -777,8 +780,10 @@ $('status').onchange = async () => {
 // "Next steps" bar under the job title
 function drawApplied() {
   const st = $('status').value;
-  $('nsApplied').textContent = st === 'not_applied' ? '3 · Mark as applied' : '✓ ' + $('status').selectedOptions[0].textContent;
+  $('nsApplied').querySelector('span').textContent = st === 'not_applied' ? 'Mark as applied' : $('status').selectedOptions[0].textContent;
+  $('nsApplied').classList.toggle('done', st !== 'not_applied');
   $('nsApplied').disabled = st !== 'not_applied';
+  $('status').dataset.st = st;
 }
 $('nsPdf').onclick = () => $('dlPdf').click();
 $('nsWord').onclick = () => $('dlDocx').click();
@@ -803,7 +808,8 @@ function render(res, tab) {
   const d = res.data, sc = d.scores || {}, kws = d.keywords || [];
   $('results').classList.remove('hidden'); $('emptyCard').classList.add('hidden');
   $('role').textContent = [d.job_title, d.company].filter(Boolean).join(' · ') || 'Tailored CV';
-  $('runMeta').textContent = `Version ${res.version} · ${res.updated} · ${d.engine || ''} · ${res.mode === 'docx' ? (res.converted ? 'converted from PDF' : 'your Word formatting') : 'clean ATS template'}`;
+  $('runMeta').innerHTML = [`Version ${res.version}`, res.updated, d.engine || '', res.mode === 'docx' ? (res.converted ? 'Converted from PDF' : 'Your Word formatting') : 'Clean ATS template']
+    .filter(Boolean).map(x => `<span>${esc(x)}</span>`).join('');
   $('status').value = res.status || 'not_applied'; drawApplied();
   $('postingLink').classList.toggle('hidden', !/^https?:/.test(res.jd_url || ''));
   if (res.jd_url) $('postingLink').href = res.jd_url;
@@ -827,13 +833,18 @@ function render(res, tab) {
   $('fitSummary').textContent = d.fit_summary || '';
   const flags = [...(d.red_flags || [])].sort((a, b) => (a.severity === 'critical' ? 0 : 1) - (b.severity === 'critical' ? 0 : 1));
   $('flags').innerHTML = flags.length ? flags.map(f => `<div class="flag ${f.severity}">
-      <div class="ft">${f.severity === 'critical' ? '⛔ Red alert' : '⚠ Warning'}<small>${esc((f.area || '').replace('_', ' '))}</small></div>
-      <div><b>Job asks:</b> ${esc(f.requirement)}</div><div><b>Your CV shows:</b> ${esc(f.candidate)}</div><div><b>What to do:</b> ${esc(f.advice)}</div></div>`).join('')
+      <div class="fh"><span class="fic"></span><b>${f.severity === 'critical' ? 'Red alert' : 'Warning'}</b>${f.area ? `<span class="ftag">${esc(f.area.replace('_', ' '))}</span>` : ''}</div>
+      <div class="fgrid"><div class="fcell"><span>Job asks</span><p>${esc(f.requirement)}</p></div><div class="fcell"><span>Your CV shows</span><p>${esc(f.candidate)}</p></div></div>
+      <div class="fdo"><span>What to do</span><p>${esc(f.advice)}</p></div></div>`).join('')
     : '<div class="okmsg">✓ No red flags: you meet the stated requirements.</div>';
   $('strengths').innerHTML = (d.strengths || []).map(x => `<li>${esc(x)}</li>`).join('');
   const ord = { unmet:0, partial:1, met:2 };
   $('reqTable').innerHTML = [...(d.requirements || [])].sort((a, b) => ord[a.status] - ord[b.status] || (a.kind === 'required' ? -1 : 1))
-    .map(r => `<tr><td>${esc(r.requirement)}</td><td>${esc(r.kind)}</td><td>${pill(r.status, r.status)}</td><td>${esc(r.evidence)}</td></tr>`).join('');
+    .map(r => `<tr class="rq rq-${r.status}"><td><div class="rqt">${esc(r.requirement)}</div><span class="rqk ${r.kind}">${esc(r.kind)}</span></td>
+      <td><span class="rqs rqs-${r.status}">${{ met: 'Met', partial: 'Partly', unmet: 'Missing' }[r.status] || esc(r.status)}</span></td><td class="rqe">${esc(r.evidence)}</td></tr>`).join('');
+  const rq = d.requirements || [], cnt = k => rq.filter(r => r.status === k).length;
+  $('reqBar').innerHTML = rq.length ? ['met', 'partial', 'unmet'].map(k => `<i class="rb-${k}" style="flex:${cnt(k)}"></i>`).join('') : '';
+  $('reqLegend').innerHTML = rq.length ? `<span class="lg-met">${cnt('met')} met</span><span class="lg-partial">${cnt('partial')} partly</span><span class="lg-unmet">${cnt('unmet')} missing</span>` : '';
   const aord = { fail:0, warn:1, info:2, ok:3 };
   $('atsTable').innerHTML = [...ats].sort((a, b) => aord[a.status] - aord[b.status])
     .map(a => `<tr><td style="width:70px">${pill(a.status, { ok:'OK', warn:'Tip', fail:'Fix', info:'Info' }[a.status])}</td><td><b>${esc(a.title)}</b>${a.detail ? '<div class="note" style="margin-top:2px">' + esc(a.detail) + '</div>' : ''}</td></tr>`).join('');
@@ -997,12 +1008,47 @@ function jobTab(t) {
 }
 document.querySelectorAll('.jtab').forEach(b => b.onclick = () => { jobTab(b.dataset.jt); if (b.dataset.jt === 'text') $('jdText').focus(); });
 $('jdLoaded').onclick = () => jobTab('text');
-document.querySelectorAll('#ideas button').forEach(b => b.onclick = () => {
-  const t = b.dataset.idea, v = $('notes').value;
-  if (v.includes(t)) { $('notes').value = v.replace(t, '').replace(/\s{2,}/g, ' ').trim(); b.classList.remove('on'); }
-  else { $('notes').value = (v.trim() + ' ' + t).trim(); b.classList.add('on'); }
-});
-$('notes').addEventListener('input', () => document.querySelectorAll('#ideas button').forEach(b => b.classList.toggle('on', $('notes').value.includes(b.dataset.idea))));
+// Idea chips (job keywords + style ideas): tap to add / remove a line in "Anything else?"
+function markIdeas() { document.querySelectorAll('#ideas [data-idea], #styleIdeas [data-idea]').forEach(b => b.classList.toggle('on', $('notes').value.includes(b.dataset.idea))); }
+['ideas', 'styleIdeas'].forEach(id => $(id).addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'kwMore') return loadKeywords(true);
+  const t = b.dataset.idea; if (!t) return;
+  const v = $('notes').value;
+  $('notes').value = v.includes(t) ? v.replace(t, '').replace(/\s{2,}/g, ' ').trim() : (v.trim() + ' ' + t).trim();
+  markIdeas();
+}));
+$('notes').addEventListener('input', markIdeas);
+
+// Keywords from the job (fast AI), "More +" asks for the next ones.
+const KW = { jd: '', list: [], busy: false, err: '', seenJd: '', seenAt: 0 };
+const kwIdea = t => `Highlight ${t} where my real experience supports it.`;
+function drawIdeas() {
+  const words = $('jdText').value.trim().split(/\s+/).filter(Boolean).length;
+  if (words < 25 && !KW.list.length) { $('ideas').innerHTML = '<div class="kwempty">Add the job above and its key skills show up here.</div>'; return; }
+  $('ideas').innerHTML = KW.list.map(k => `<button data-idea="${esc(kwIdea(k.term))}" title="${esc(k.why)}">${esc(k.term)}</button>`).join('') +
+    (KW.busy ? '<span class="kwload"></span><span class="kwload"></span><span class="kwload"></span>' : '') +
+    (KW.err && !KW.busy ? `<span class="kwerr" title="${esc(KW.err)}">Couldn't load keywords</span>` : '') +
+    (!KW.busy && words >= 25 ? `<button id="kwMore" class="kwmore">${KW.list.length ? 'More' : 'Find keywords'} <b>+</b></button>` : '');
+  markIdeas();
+}
+async function loadKeywords(more) {
+  const jd = $('jdText').value.trim();
+  if (KW.busy || jd.split(/\s+/).filter(Boolean).length < 25) return drawIdeas();
+  if (jd !== KW.jd) { KW.list = []; KW.jd = jd; } else if (!more && KW.list.length) return drawIdeas();
+  KW.busy = true; KW.err = ''; drawIdeas();
+  try {
+    const r = await post('/api/job-keywords', { jd_text: jd, exclude: KW.list.map(k => k.term) });
+    if (KW.jd === jd) KW.list = KW.list.concat(r.keywords);
+  } catch (e) { KW.err = e.message; }
+  finally { KW.busy = false; drawIdeas(); }
+}
+// Load them by themselves once the job text has settled for a moment.
+setInterval(() => {
+  const jd = $('jdText').value.trim();
+  if (jd !== KW.seenJd) { KW.seenJd = jd; KW.seenAt = Date.now(); drawIdeas(); return; }
+  if (TOKEN && jd && jd !== KW.jd && !KW.busy && Date.now() - KW.seenAt > 1200) loadKeywords(false);
+}, 600);
 let jobTabPicked = false;
 function formTick() {
   const hasCv = !!(cvFile || savedCv || $('cvText').value.trim());
@@ -1070,7 +1116,7 @@ function collapsible(head, key, defOpen, summary) {
       return c + w ? [c && plural(c, 'red alert'), w && plural(w, 'warning')].filter(Boolean).join(' · ') : 'None';
     }],
     'Why you fit': ['why', () => plural(document.querySelectorAll('#strengths li').length, 'reason')],
-    'Requirements checklist': ['req', () => `${document.querySelectorAll('#reqTable .p-met').length} of ${rows('reqTable').length} met`],
+    'Requirements checklist': ['req', () => `${document.querySelectorAll('#reqTable .rq-met').length} of ${rows('reqTable').length} met`],
     'ATS check': ['ats', () => {
       const bad = document.querySelectorAll('#atsTable .p-fail, #atsTable .p-warn').length;
       return bad ? plural(bad, 'thing') + ' to fix' : `All ${rows('atsTable').length} passed`;
@@ -1127,7 +1173,7 @@ function drawInbox() {
   if (!jobs.length) {
     $('inboxList').innerHTML = `<div class="empty" style="padding:30px 10px;font-size:13px"><b style="font-size:15px">No matching jobs yet</b>
       <ol style="text-align:left;margin:10px 0 0;padding-left:20px;line-height:1.7">
-        <li>Click the <b>Sur Mesure</b> icon in Chrome's toolbar (puzzle piece 🧩 → pin it).</li>
+        <li>Click the <b>Atelier</b> icon in Chrome's toolbar (puzzle piece 🧩 → pin it).</li>
         <li>Click <b>LinkedIn</b>, <b>Indeed</b> or <b>Rozee.pk</b> there to search for your jobs.</li>
         <li>On the results page, click the icon again → <b>Find jobs on this page</b>.</li></ol>
       <div style="margin-top:10px">Jobs that fit you appear here. Or paste job links on the <a href="#" id="toScout">Find jobs</a> page.</div></div>`;
@@ -1414,7 +1460,7 @@ function drawStep() {
   if (STEPS[id].bind) STEPS[id].bind();
   $('stepBack').style.visibility = W.step ? 'visible' : 'hidden';
   const last = W.step === list.length - 1;
-  $('stepNext').textContent = last ? 'Finish and open Sur Mesure' : 'Continue';
+  $('stepNext').textContent = last ? 'Finish and open Atelier' : 'Continue';
   $('stepSkip').classList.toggle('hidden', id !== 'extension');
 }
 $('stepBack').onclick = () => { if (W.step) { W.step--; drawStep(); } };
@@ -1483,7 +1529,7 @@ function suggestPrefs(onlyEmpty) {
 }
 const STEPS = {
   welcome: {
-    html: () => `<h2 class="wt">Welcome to Sur Mesure</h2>
+    html: () => `<h2 class="wt">Welcome to Atelier</h2>
       <p class="note" style="font-size:14px">It tailors your CV to each job without changing your formatting or inventing anything, scores your fit honestly, and can find matching jobs for you. Choose how you want to use it (you can change this later with the gear button).</p>
       <div class="choices">
         <div class="choice ${W.mode === 'scout' ? 'on' : ''}" data-mode="scout"><b>Tailor my CV and find jobs for me</b><span>Recommended. A Chrome extension reads jobs on LinkedIn, Indeed and Rozee.pk, the AI screens them against your profile, and the best ones appear in your inbox.</span><small>Needs: your CV, your profile links, job preferences, the extension.</small></div>
@@ -1571,8 +1617,8 @@ const STEPS = {
       const any = claude || provs.some(p => p.available);
       const row = (ok, name, how) => `<tr><td>${ok ? pill('met', 'ready') : pill('not_applied', 'not set')}</td><td><b>${name}</b></td><td class="note">${how}</td></tr>`;
       return `<h2 class="wt">AI engines</h2>
-        <p class="note" style="font-size:14px">Sur Mesure needs at least one AI. <b>Claude Code</b> uses your own Claude login (no API key). Other providers need a key in the <b>.env</b> file next to app.py; restart Sur Mesure after adding one.</p>
-        ${any ? '' : '<div class="box warn">No AI is available yet. Install Claude Code and log in, or add an API key to .env, then restart Sur Mesure.</div>'}
+        <p class="note" style="font-size:14px">Atelier needs at least one AI. <b>Claude Code</b> uses your own Claude login (no API key). Other providers need a key in the <b>.env</b> file next to app.py; restart Atelier after adding one.</p>
+        ${any ? '' : '<div class="box warn">No AI is available yet. Install Claude Code and log in, or add an API key to .env, then restart Atelier.</div>'}
         <table>${row(claude, 'Claude Code', claude ? 'found on this computer' : 'install from claude.com/claude-code and run <code>claude</code> once to log in')}
         ${provs.map(p => row(p.available, esc(p.label), p.available ? esc(p.model) : 'add <code>' + esc(p.key) + '</code> to .env')).join('')}</table>
         <div class="grid2" style="margin-top:8px">
@@ -1582,7 +1628,7 @@ const STEPS = {
         </div><div class="note">If a chosen engine has no key or fails, the next available one is used automatically.</div>`;
     },
     next: async () => {
-      if (!(ST.engines.claude || (ST.providers || []).some(p => p.available))) throw new Error('Set up at least one AI engine first (see above), then restart Sur Mesure.');
+      if (!(ST.engines.claude || (ST.providers || []).some(p => p.available))) throw new Error('Set up at least one AI engine first (see above), then restart Atelier.');
       const eng = { tailor: $('wzEngTailor').value };
       if ($('wzEngScreen')) { eng.screen = $('wzEngScreen').value; eng.deep = $('wzEngDeep').value; }
       const r = await post('/api/settings', { patch: { engines: eng } });
@@ -1596,11 +1642,11 @@ const STEPS = {
         <li>Open <b>chrome://extensions</b> in Chrome (or edge://extensions in Edge).</li>
         <li>Turn on <b>Developer mode</b> (top right).</li>
         <li>Click <b>Load unpacked</b> and choose this folder: <code id="wzExtPath">${esc((ST.root || '') + '\\extension')}</code> <button class="copy" data-copy="${esc((ST.root || '') + '\\extension')}">Copy</button></li>
-        <li>Pin the extension and <b>click its icon once</b>: it connects to Sur Mesure by itself.</li>
+        <li>Pin the extension and <b>click its icon once</b>: it connects to Atelier by itself.</li>
         <li>On LinkedIn, Indeed or Rozee.pk open a job search and press <b>Scan this page</b>.</li>
       </ol>
       <div id="wzExt" class="box">Waiting for the extension…</div>
-      <p class="note">The extension only reads job pages and only talks to Sur Mesure on this computer. It never clicks Apply or fills forms.</p>`,
+      <p class="note">The extension only reads job pages and only talks to Atelier on this computer. It never clicks Apply or fills forms.</p>`,
     bind: () => {
       const tick = async () => {
         if (wizSteps()[W.step] !== 'extension' || $('viewSetup').classList.contains('hidden')) return;
@@ -1653,7 +1699,7 @@ const TOUR = () => {
   const scout = JOB_SCOUT && !(SETTINGS && SETTINGS.setup && SETTINGS.setup.mode === 'manual');
   const nav = (v, side) => `nav button[data-view=${v}]` + (side ? `[data-side=${side}]` : '');
   return [
-    { title: 'Welcome to Sur Mesure 👋', text: 'A 30-second tour of where everything is. You can skip it any time.' },
+    { title: 'Welcome to Atelier 👋', text: 'A 30-second tour of where everything is. You can skip it any time.' },
     scout && { sel: nav('tailor', 'inbox'), go: ['tailor', 'inbox'], title: 'Jobs for you',
       text: 'Jobs found by the Chrome extension that fit your CV, best first. Click a job to see why it fits and what is missing, then tailor your CV for it.' },
     { sel: nav('tailor', 'manual'), go: ['tailor', 'manual'], title: 'Tailor a CV',
@@ -1665,7 +1711,7 @@ const TOUR = () => {
     { sel: nav('settings'), go: ['settings'], title: 'Settings',
       text: JOB_SCOUT ? 'Change the jobs you want, your GitHub / portfolio, and which AI is used. You can run the setup guide or this tour again from here.'
         : 'Add your GitHub / portfolio so the AI knows your real skills. You can run the setup guide or this tour again from here.' },
-    scout && { title: 'One last tip', text: 'Pin the Sur Mesure icon in Chrome (click the puzzle piece 🧩, then the pin). Click it on any job site to find jobs that fit you.' },
+    scout && { title: 'One last tip', text: 'Pin the Atelier icon in Chrome (click the puzzle piece 🧩, then the pin). Click it on any job site to find jobs that fit you.' },
   ].filter(Boolean);
 };
 const T = { i: 0, steps: [], back: null };

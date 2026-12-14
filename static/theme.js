@@ -1,4 +1,4 @@
-// Sur Mesure themes. Runs in <head> before the page paints, so there is no flash of the wrong colours.
+// Atelier themes. Runs in <head> before the page paints, so there is no flash of the wrong colours.
 // - Every visit starts with a random theme (never the same one twice in a row), unless the user picked a default.
 // - Appearance: Light, Dark or Auto (follows Windows). Saved in this browser only.
 (function () {
@@ -64,7 +64,7 @@
       THEMES.map(function (t) { return '<button class="th-card" data-id="' + t.id + '"><i style="background:' + t.sw + '"></i>' + t.name + '<small>' + t.style + '</small></button>'; }).join('') +
       '<button class="th-card rand" data-id="__random" title="Pick another random theme"><i></i>Shuffle<small>Random</small></button></div>' +
       '<div class="th-h">Appearance</div><div class="th-seg"><button data-m="light">Light</button><button data-m="dark">Dark</button><button data-m="auto">Auto</button></div>' +
-      '<div class="th-h">When Sur Mesure opens</div>' +
+      '<div class="th-h">When Atelier opens</div>' +
       '<label class="th-opt"><input type="radio" name="thdef" value="random"><span>Surprise me<small>A different random theme every time</small></span></label>' +
       '<label class="th-opt"><input type="radio" name="thdef" value="fixed"><span>Always use <b id="thCur"></b><small>Pick a theme above to change it</small></span></label>';
     wrap.appendChild(pop);

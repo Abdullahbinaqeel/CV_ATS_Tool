@@ -1,9 +1,10 @@
-"""Sur Mesure (formerly CV Tailor) - local web app that tailors a CV to a job with Claude Code or NVIDIA Nemotron.
+"""Atelier (formerly CV Tailor) - local web app that tailors a CV to a job with Claude Code or NVIDIA Nemotron.
 
 Run:  python app.py   (or start.bat)  ->  http://localhost:8765
 Word CVs are edited in place, so the original formatting is kept exactly.
 """
 import base64
+import hashlib
 import json
 import secrets
 import os
@@ -249,6 +250,39 @@ def profile_worker(jid: str, model: str):
     data = PROFILE.build(cv_text_cached(), model, DATA / "work", log=lambda m: set_job(jid, step=m))
     n = SCOUT.requeue_active("profile rebuilt")          # keep every job's fit in step with the new profile
     set_job(jid, status="done", step="Done", result={"profile": data, "requeued": n})
+
+
+KW_SCHEMA = {"type": "object", "required": ["keywords"], "properties": {"keywords": {"type": "array", "items": {
+    "type": "object", "required": ["term", "why"],
+    "properties": {"term": {"type": "string", "description": "1-3 words, as the job writes it"},
+                   "why": {"type": "string", "description": "Under 12 words: why it matters for this job"}}}}}}
+KW_SYSTEM = """You pick the keywords a recruiter and an ATS will look for in a CV for ONE job posting.
+Output ONLY the JSON requested. Each term is a skill, tool, method, domain or qualification named or clearly implied
+by the posting, 1-3 words, written the way the posting writes it. Most important first. No soft filler
+("team player", "passionate"). Never repeat a term from the exclude list, nor a synonym of one."""
+_KW_CACHE: dict = {}
+
+
+def job_keywords(jd_text: str, exclude: list, n: int = 8) -> list:
+    """Keyword chips for the 'Make it' step: fast engine first, cached per job + exclude list."""
+    jd = (jd_text or "").strip()[:12000]
+    if len(jd.split()) < 25:
+        raise ValueError("Add the job first (at least a few lines of the description).")
+    key = hashlib.sha1((jd + "|" + "|".join(sorted(x.lower() for x in exclude))).encode("utf-8")).hexdigest()
+    if key in _KW_CACHE:
+        return _KW_CACHE[key]
+    prompt = (f"Exclude these terms (already shown): {', '.join(exclude) or 'none'}\n"
+              f"Give the next {n} most important keywords.\n\nJOB POSTING:\n{jd}")
+    engines = engine.chain(SETTINGS.get()["engines"].get("screen") or "groq")
+    data, _ = engine.call_chain(engines, KW_SYSTEM, prompt, KW_SCHEMA, CACHE, tag="keywords", timeout=90,
+                                validate=lambda d: d["keywords"][0]["term"])
+    seen, out = {x.lower() for x in exclude}, []
+    for k in data["keywords"]:
+        t = " ".join(str(k.get("term", "")).split())[:40]
+        if t and t.lower() not in seen:
+            seen.add(t.lower()); out.append({"term": t, "why": str(k.get("why", ""))[:120]})
+    _KW_CACHE[key] = out[:n]
+    return out[:n]
 
 
 def profile_stale() -> bool:
@@ -654,6 +688,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.scout_post(p, body)
             routes = {"/api/tailor": self.start_tailor, "/api/refine": self.start_refine, "/api/kit": self.start_kit,
                       "/api/fetch-job": lambda b: self.send_json(fetch_job(b.get("url", ""))),
+                      "/api/job-keywords": lambda b: self.send_json({"keywords": job_keywords(b.get("jd_text", ""), list(b.get("exclude") or [])[:80])}),
                       "/api/clear-cache": self.clear_cache, "/api/run-status": self.run_status,
                       "/api/open-folder": self.open_folder, "/api/cv": self.upload_cv}
             if self.path in routes:
@@ -814,7 +849,7 @@ def main():
         raise SystemExit("No AI available: install/log in to the claude CLI or add an API key to .env (see .env.example).")
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     url = f"http://localhost:{PORT}"
-    print(f"Sur Mesure running at {url}  (Ctrl+C to stop)")
+    print(f"Atelier running at {url}  (Ctrl+C to stop)")
     if not os.environ.get("CV_TAILOR_NO_BROWSER"):
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
