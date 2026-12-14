@@ -280,3 +280,9 @@ body, header, .card, .score, nav, nav button, .ghost, textarea, input[type=text]
 .brand .wm .wm1 { font-weight:400; color:var(--mute); margin-right:1px; }
 .brand .wm em { font-weight:800; }
 .brand:hover svg { transform:rotate(-8deg) scale(1.06); }
+
+/* space between the job card and the "Make it" card (they sit in different containers) */
+#manualPane + #optionsCard, #inboxPane + #manualPane + #optionsCard, #sidebar > .card + .card { margin-top:18px; }
+#optionsCard { margin-top:18px; }
+.card > h2.sec-h .sec-sum { max-width:68%; direction:ltr; }
+.card > h2.sec-h .sec-sum[title] { cursor:pointer; }

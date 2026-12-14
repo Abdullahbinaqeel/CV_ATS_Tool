@@ -987,7 +987,7 @@ function collapsible(head, key, defOpen, summary) {
     head.classList.toggle('open', open); body.classList.toggle('sec-closed', !open); head.setAttribute('aria-expanded', open);
     if (save) localStorage.setItem('cvt-sec-' + key, open ? '1' : '0');
   };
-  const upd = () => { try { head.querySelector('.sec-sum').textContent = summary ? summary() || '' : ''; } catch (_) {} };
+  const upd = () => { try { const el = head.querySelector('.sec-sum'), v = summary ? summary() || '' : ''; el.textContent = v; el.title = v; } catch (_) {} };
   head.onclick = e => { if (e.target.closest('a, input, select')) return; set(!head.classList.contains('open'), true); };
   head.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); head.onclick(e); } };
   new MutationObserver(upd).observe(inner, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
@@ -1003,8 +1003,9 @@ function collapsible(head, key, defOpen, summary) {
   sideCard('#manualPane .card:nth-of-type(1)', 'cv', () => !savedCv, () => savedCv ? '✓ ' + savedCv.name : (cvFile ? '✓ ' + cvFile.name : 'Not added yet'));
   sideCard('#manualPane .card:nth-of-type(2)', 'job', true, () => {
     const u = $('jdUrl').value.trim(), w = $('jdText').value.trim().split(/\s+/).filter(Boolean).length;
-    try { if (u) return new URL(u).hostname.replace(/^www\./, ''); } catch (_) {}
-    return w ? `${w} words` : 'Not added yet';
+    try { if (u) { const x = new URL(u); return (x.hostname.replace(/^www\./, '') + x.pathname).replace(/\/$/, ''); } } catch (_) {}
+    const t = ($('jdText').value.match(/^\s*(?:job\s*title|title|role|position)\s*[:\-]\s*(.+)$/im) || [])[1];
+    return t ? t.trim() : w ? `${w} words` : 'Not added yet';
   });
   ['jdUrl', 'jdText'].forEach(id => $(id).addEventListener('input', () => SECS.job && SECS.job.upd()));
   collapsible($('optionsCard').querySelector('h2'), 'make', true, null);
