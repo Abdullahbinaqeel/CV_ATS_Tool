@@ -50,3 +50,35 @@ class JobKey(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StatusPerJob(unittest.TestCase):
+    def test_status_on_old_version_applies_to_job(self):
+        import json
+        with tempfile.TemporaryDirectory() as t:
+            old, app.APPS = app.APPS, Path(t)
+            try:
+                url = "https://www.linkedin.com/jobs/view/4500247910/"
+                for name, created in (("v1", "2026-12-13 04:43"), ("v2", "2026-12-14 07:41")):
+                    (Path(t) / name).mkdir()
+                    (Path(t) / name / "application.json").write_text(json.dumps(
+                        {"run_id": name, "jd_url": url, "created": created, "status": "not_applied"}), encoding="utf-8")
+                sent = {}
+                fake = type("H", (), {"send_json": lambda self, o, c=200: sent.update(o)})()
+                app.Handler.run_status(fake, {"folder": "v1", "status": "applied"})
+                rows = app.list_runs()
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]["status"], "applied")
+                self.assertEqual(rows[0]["versions"][0]["status"], "applied")
+            finally:
+                app.APPS = old
+
+
+class ProfileJob(unittest.TestCase):
+    def test_running_update_is_reported(self):
+        app.set_job("pj1", status="running", step="Reading GitHub...")
+        app.PROFILE_JOB["id"] = "pj1"
+        self.assertEqual(app.profile_job()["step"], "Reading GitHub...")
+        app.set_job("pj1", status="done")
+        self.assertIsNone(app.profile_job())
+        app.PROFILE_JOB["id"] = None

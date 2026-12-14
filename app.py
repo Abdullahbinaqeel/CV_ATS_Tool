@@ -303,6 +303,16 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
     set_job(jid, status="done", step="Done", result=payload(run_dir.name))
 
 
+PROFILE_JOB = {"id": None}         # the profile update in progress, so a reloaded page can show it again
+
+
+def profile_job():
+    jid = PROFILE_JOB["id"]
+    with JOBS_LOCK:
+        j = dict(JOBS.get(jid) or {}) if jid else {}
+    return {"id": jid, "status": j.get("status"), "step": j.get("step")} if j.get("status") == "running" else None
+
+
 def profile_worker(jid: str, model: str):
     data = PROFILE.build(cv_text_cached(), model, DATA / "work", log=lambda m: set_job(jid, step=m))
     n = SCOUT.requeue_active("profile rebuilt") if JOB_SCOUT else 0   # keep job fits in step (only while job search is on)
@@ -587,7 +597,7 @@ def all_apps() -> list:
                     "match_after": a.get("match_after"), "status": a.get("status", "not_applied"),
                     "created": a.get("created", ""), "updated": a.get("updated", ""), "jd_url": a.get("jd_url", ""),
                     "version": a.get("version"), "has_run": (RUNS / a.get("run_id", "_") / "meta.json").exists(),
-                    "job_key": job_key(a)})
+                    "job_key": job_key(a), "status_at": ((a.get("status_log") or [[""]])[-1] or [""])[0]})
     out.sort(key=lambda r: (r["created"] or r["updated"], r["folder"]))
     seen = {}
     for r in out:                       # oldest first: version 1, 2, 3... per job
@@ -603,6 +613,7 @@ def list_runs():
     out = []
     for vs in jobs.values():
         latest = dict(vs[-1])
+        latest["status"] = max(vs, key=lambda v: v["status_at"] or "")["status"]   # the job's latest status, from any version
         latest["versions"] = [{k: v[k] for k in ("folder", "created", "fit", "match_before", "match_after", "status", "job_version")}
                               for v in reversed(vs[:-1])]
         latest["n_versions"] = len(vs)
@@ -782,7 +793,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json({"settings": SETTINGS.get(), "rev": SETTINGS.rev(), "providers": engine.providers_status(),
                                    "claude": bool(engine.claude_exe())})
         if p == "/api/profile":
-            return self.send_json({"sources": PROFILE.sources(), "profile": PROFILE.data(), "summary": PROFILE.summary_md()})
+            return self.send_json({"sources": PROFILE.sources(), "profile": PROFILE.data(), "summary": PROFILE.summary_md(),
+                                   "job": profile_job()})
         if p == "/api/sync":
             return self.send_json(sync_info())
         if p == "/api/scout/status":
@@ -828,8 +840,12 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/profile/build":
             if body.get("sources"):
                 PROFILE.save_sources(body["sources"])
+            running = profile_job()
+            if running:                          # already updating: follow that run instead of starting a second one
+                return self.send_json({"job_id": running["id"]})
             model = body.get("model", SETTINGS.get()["engines"].get("tailor", ""))
-            return self.send_json({"job_id": start_job(profile_worker, model)})
+            PROFILE_JOB["id"] = start_job(profile_worker, model)
+            return self.send_json({"job_id": PROFILE_JOB["id"]})
         if p == "/api/scout/ingest":
             items = body.get("items") or []
             if len(items) > 300:
@@ -897,10 +913,13 @@ class Handler(BaseHTTPRequestHandler):
             d = app_folder_for_run(rid) or (APPS / sync_app(rid) if (RUNS / rid / "meta.json").exists() else None)
         if not d or not (d / "application.json").exists():
             raise ValueError("Application not found")
-        a = read_app(d)
-        a["status"] = body["status"]
-        a.setdefault("status_log", []).append([time.strftime("%Y-%m-%d %H:%M"), body["status"]])
-        (d / "application.json").write_text(json.dumps(a, indent=2, ensure_ascii=False), encoding="utf-8")
+        key = job_key(read_app(d))
+        # Status belongs to the job: every version of it gets the same status.
+        for folder in [d] + [APPS / r["folder"] for r in all_apps() if r["job_key"] == key and r["folder"] != d.name]:
+            a = read_app(folder)
+            a["status"] = body["status"]
+            a.setdefault("status_log", []).append([time.strftime("%Y-%m-%d %H:%M:%S"), body["status"]])
+            (folder / "application.json").write_text(json.dumps(a, indent=2, ensure_ascii=False), encoding="utf-8")
         self.send_json({"ok": True})
 
     def open_folder(self, body):

@@ -235,7 +235,7 @@
       <path d="M16.2 30.5 H31.8" style="stroke:var(--g2)" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0.01 4.2" fill="none"/>
       <circle cx="24" cy="9" r="5.2" style="fill:var(--card);stroke:var(--g2)" stroke-width="3.6"/></svg>
     <span class="wm">atelier<em>.</em></span></h1><span class="sub">Your CV, crafted to fit every job.</span>
-  <nav><button class="scout-only" data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button class="scout-only" data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Your profile and AI engines">Settings</button><span class="navglide"></span></nav>
+  <nav><button class="scout-only" data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button class="scout-only" data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Your profile: CV links and extra facts">Settings</button><span class="navglide"></span></nav>
   <!-- Border colour picker: replaced by the theme menu (static/theme.js). Kept, hidden. -->
   <div class="palwrap hidden" id="palWrap" style="display:none">
     <button class="iconbtn" id="palBtn" title="Border colour (dark mode)"></button>
@@ -1490,6 +1490,23 @@ async function loadProfile() {
   $('pLinkedin').value = r.sources.linkedin_text || ''; $('pNotes').value = r.sources.notes || '';
   drawSites(r.sources.sites || []);
   drawProfile(r.profile);
+  if (r.job && !PROF_WATCH) followProfileUpdate(r.job.id).catch(() => {});      // an update was running before the reload
+}
+let PROF_WATCH = null;
+async function followProfileUpdate(job_id) {
+  PROF_WATCH = job_id;
+  const b = $('buildProfile'); b.disabled = true;
+  try {
+    while (true) {
+      const j = await (await fetch('/api/job/' + job_id)).json();
+      $('profStep').textContent = j.step || 'Updating your profile...';
+      if (j.status === 'done') { drawProfile(j.result.profile); $('profStep').textContent = 'Profile ready.' + (j.result.requeued ? ` ${j.result.requeued} open jobs are being screened again with it.` : ''); break; }
+      if (j.status === 'error') throw new Error(j.error || 'unknown error');
+      await new Promise(r => setTimeout(r, 1500));
+    }
+    loadState(false);
+  } catch (e) { $('profStep').textContent = 'Failed: ' + e.message; }
+  finally { b.disabled = false; PROF_WATCH = null; }
 }
 // Extra websites: one row each, up to 8.
 function siteRow(v = '') {
@@ -1518,20 +1535,13 @@ function drawProfile(p) {
     ${(p.gaps || []).length ? `<details><summary>Common gaps to work on</summary><ul class="clean">${p.gaps.map(g => `<li>${esc(g)}</li>`).join('')}</ul></details>` : ''}`;
 }
 $('buildProfile').onclick = async () => {
-  const b = $('buildProfile'); b.disabled = true;
+  if (PROF_WATCH) return;
+  $('buildProfile').disabled = true;
   try {
     const sources = { github: $('pGithub').value, portfolio: $('pPortfolio').value, sites: siteList(), linkedin_text: $('pLinkedin').value, notes: $('pNotes').value };
     const { job_id } = await post('/api/profile/build', { sources });
-    while (true) {
-      await new Promise(r => setTimeout(r, 1500));
-      const j = await (await fetch('/api/job/' + job_id)).json();
-      $('profStep').textContent = j.step || '';
-      if (j.status === 'done') { drawProfile(j.result.profile); $('profStep').textContent = 'Profile ready.' + (j.result.requeued ? ` ${j.result.requeued} open jobs are being screened again with it.` : ''); break; }
-      if (j.status === 'error') throw new Error(j.error);
-    }
-    loadState(false);
-  } catch (e) { $('profStep').textContent = 'Failed: ' + e.message; }
-  finally { b.disabled = false; }
+    await followProfileUpdate(job_id);
+  } catch (e) { $('profStep').textContent = 'Failed: ' + e.message; $('buildProfile').disabled = false; }
 };
 setInterval(() => { if (!$('viewScout').classList.contains('hidden') && !document.hidden) loadStatus(); }, 8000);
 // Links from the extension: #inbox opens the job list, #job=ID opens that job.
