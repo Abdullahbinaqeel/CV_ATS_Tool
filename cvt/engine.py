@@ -115,10 +115,12 @@ def schema(mode: str) -> dict:
 
 KIT_SCHEMA = {
     "type": "object",
-    "required": ["cover_letter", "email_subject", "recruiter_note", "inmail", "why_role", "interview_questions", "red_flag_answers"],
+    "required": ["cover_letter", "email_subject", "email_body", "recruiter_note", "inmail", "why_role", "interview_questions", "red_flag_answers"],
     "properties": {
         "cover_letter": {"type": "string", "description": "Full cover letter, paragraphs separated by blank lines, 250-350 words"},
         "email_subject": {"type": "string"},
+        "email_body": {"type": "string", "description": "Short application email, 60-100 words, 2-3 short paragraphs: "
+                       "greeting, why you fit in one or two lines, a polite close. No signature or links (added separately)."},
         "recruiter_note": {"type": "string", "description": "LinkedIn connection note, max 300 characters"},
         "inmail": {"type": "string", "description": "Short message to the recruiter/hiring manager, 80-130 words"},
         "why_role": {"type": "string", "description": "Answer to 'Why do you want this role?', 3-4 sentences"},
@@ -248,9 +250,10 @@ def build_kit_prompt(cv_text, jd_text, analysis) -> tuple:
     user = "\n\n".join([
         f"TODAY: {today()}",
         "Write: a tailored cover letter (250-350 words, addressed to the Hiring Manager unless a name is in the JD, "
-        "sign off with the candidate's name), an email subject line for sending the application, a LinkedIn connection "
+        "sign off with the candidate's name), an email subject line and a SHORT application email body (60-100 words, no signature, no links), a LinkedIn connection "
         "note (max 300 characters), a short InMail to the recruiter (80-130 words), an answer to 'Why do you want this "
-        "role?', 6-8 likely interview questions with talking points drawn from the CV (STAR-style where useful), and an "
+        "role?', 6-8 likely interview questions with talking points drawn from the CV (when STAR fits, write them as "
+        "'Situation: ... Task: ... Action: ... Result: ...'; keep each part to one or two sentences), and an "
         "honest answer for each red flag.",
         "<job_description>\n" + jd_text + "\n</job_description>",
         "<candidate_cv>\n" + cv_text + "\n</candidate_cv>",

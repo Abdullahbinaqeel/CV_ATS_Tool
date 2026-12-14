@@ -941,19 +941,50 @@ function renderKit(res) {
   const k = res.kit;
   $('kitEmpty').classList.toggle('hidden', !!k); $('kitBody').classList.toggle('hidden', !k);
   if (!k) return;
-  const block = (title, text, extra = '') => `<div class="kitblock"><div class="kh">${title}<span class="sp"></span>${extra}${copyBtn(text)}</div><pre>${esc(text)}</pre></div>`;
-  const noteLen = (k.recruiter_note || '').length;
-  $('kitBody').innerHTML =
-    block('Cover letter', k.cover_letter, res.cover_docx_url ? `<a class="dl alt" style="font-size:12px;padding:5px 10px" href="${res.cover_docx_url}?download=1">Download Word</a>` : '') +
-    block('Email subject line', k.email_subject) +
-    block(`LinkedIn connection note <span class="note" style="margin:0 0 0 6px;font-weight:400">(${noteLen}/300 characters)</span>`, k.recruiter_note) +
-    block('Message to the recruiter (InMail / email)', k.inmail) +
-    block('“Why do you want this role?”', k.why_role) +
-    `<div class="kitblock"><div class="kh">Likely interview questions</div>${(k.interview_questions || []).map(q =>
-      `<details><summary>${esc(q.question)}</summary><pre style="margin-top:6px">${esc(q.talking_points)}</pre></details>`).join('')}</div>` +
-    ((k.red_flag_answers || []).length ? `<div class="kitblock"><div class="kh">How to answer concerns about your red flags</div>${k.red_flag_answers.map(r =>
-      `<details><summary>${esc(r.concern)}</summary><pre style="margin-top:6px">${esc(r.answer)}</pre></details>`).join('')}</div>` : '') +
-    `<button class="ghost" id="kitAgain" style="margin-top:6px">Write the kit again</button>`;
+  const paras = t => (t || '').trim().split(/\n\s*\n/).map(p => `<p>${esc(p.trim()).replace(/\n/g, '<br>')}</p>`).join('');
+  const linkify = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  // "Situation: ... Task: ... Action: ... Result: ..." -> labelled rows; anything else stays a paragraph
+  const star = t => {
+    const parts = (t || '').split(/\b(Situation|Task|Action|Result|Example|Second example|Mention|Explain)\s*:\s*/i);
+    if (parts.length < 4) return paras(t);
+    let out = parts[0].trim() ? `<p>${esc(parts[0].trim())}</p>` : '';
+    for (let n = 1; n < parts.length; n += 2) out += `<div class="star"><span>${esc(parts[n])}</span><p>${esc((parts[n + 1] || '').trim())}</p></div>`;
+    return out;
+  };
+  const words = t => (t || '').trim().split(/\s+/).filter(Boolean).length;
+  const email = k.email_full || k.email_body || k.inmail || '';
+  const sections = [
+    { id: 'email', name: 'Email', meta: `${words(k.email_body || k.inmail)} words`, copy: (k.email_subject ? 'Subject: ' + k.email_subject + '\n\n' : '') + email,
+      html: `<div class="mail"><div class="mrow"><span>Subject</span><b>${esc(k.email_subject || '')}</b>${copyBtn(k.email_subject || '')}</div>
+        <div class="mbody">${paras(k.email_body || k.inmail)}</div>
+        ${email.replace(k.email_body || k.inmail || '', '').trim() ? `<div class="msig">${linkify(email.replace(k.email_body || k.inmail || '', '').trim()).replace(/\n/g, '<br>')}</div>` : ''}
+        ${(k.links || []).length ? '' : '<div class="note" style="margin-top:10px">Tip: add your portfolio, GitHub or other websites in Settings → About you and they are added to this email.</div>'}</div>` },
+    { id: 'letter', name: 'Cover letter', meta: `${words(k.cover_letter)} words`, copy: k.cover_letter,
+      extra: res.cover_docx_url ? `<a class="kdl" href="${res.cover_docx_url}?download=1">Download Word</a>` : '',
+      html: `<div class="letter">${paras(k.cover_letter)}</div>` },
+    { id: 'linkedin', name: 'LinkedIn', meta: `${(k.recruiter_note || '').length}/300 characters`, copy: null,
+      html: `<div class="kcard"><div class="kch"><b>Connection note</b><small>${(k.recruiter_note || '').length}/300</small>${copyBtn(k.recruiter_note || '')}</div><div class="ktext">${paras(k.recruiter_note)}</div></div>
+        <div class="kcard"><div class="kch"><b>Message to the recruiter</b><small>${words(k.inmail)} words</small>${copyBtn(k.inmail || '')}</div><div class="ktext">${paras(k.inmail)}</div></div>` },
+    { id: 'prep', name: 'Interview prep', meta: `${(k.interview_questions || []).length} questions`, copy: null,
+      html: `<div class="kcard why"><div class="kch"><b>“Why do you want this role?”</b>${copyBtn(k.why_role || '')}</div><div class="ktext">${paras(k.why_role)}</div></div>
+        <div class="qlist">${(k.interview_questions || []).map((q, n) => `<details class="q"${n ? '' : ' open'}><summary><i>${n + 1}</i><span>${esc(q.question)}</span></summary><div class="qa">${star(q.talking_points)}</div></details>`).join('')}</div>` },
+  ];
+  if ((k.red_flag_answers || []).length) sections.push({ id: 'concerns', name: 'Tough questions', meta: `${k.red_flag_answers.length} concerns`, copy: null,
+    html: `<div class="note" style="margin:0 0 12px">If they ask about these gaps, here is an honest way to answer.</div><div class="qlist">${k.red_flag_answers.map((r, n) =>
+      `<details class="q concern"${n ? '' : ' open'}><summary><i>!</i><span>${esc(r.concern)}</span></summary><div class="qa">${paras(r.answer)}</div></details>`).join('')}</div>` });
+  const cur = sections.find(x => x.id === (window.KIT_TAB || 'email')) ? (window.KIT_TAB || 'email') : 'email';
+  $('kitBody').innerHTML = `<div class="kitnav">${sections.map(x => `<button data-kt="${x.id}" class="${x.id === cur ? 'on' : ''}"><b>${x.name}</b><small>${x.meta}</small></button>`).join('')}</div>` +
+    sections.map(x => `<section class="kitsec${x.id === cur ? '' : ' hidden'}" data-ks="${x.id}">
+      ${x.copy != null || x.extra ? `<div class="kitbar">${x.extra || ''}${x.copy != null ? copyBtn(x.copy).replace('>Copy<', '>Copy ' + (x.id === 'email' ? 'email' : 'all') + '<') : ''}</div>` : ''}${x.html}</section>`).join('') +
+    `<div class="kitfoot"><button class="link" id="kitAgain">↻ Write the kit again</button></div>`;
+  document.querySelectorAll('.kitnav button').forEach(b => b.onclick = () => {
+    window.KIT_TAB = b.dataset.kt;
+    document.querySelectorAll('.kitnav button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.kitsec').forEach(x => x.classList.toggle('hidden', x.dataset.ks !== b.dataset.kt));
+  });
+  document.querySelectorAll('details.q').forEach(d => d.addEventListener('toggle', () => {     // one answer open at a time
+    if (d.open) d.parentElement.querySelectorAll('details.q').forEach(o => o !== d && (o.open = false));
+  }));
   $('kitAgain').onclick = () => $('kitBtn').click();
 }
 

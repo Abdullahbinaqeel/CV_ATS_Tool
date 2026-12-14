@@ -368,6 +368,10 @@ def payload(run_id: str):
     def url(name):
         return f"{base}/{name}" if (run_dir / name).exists() else None
     kit = json.loads((run_dir / "kit.json").read_text(encoding="utf-8")) if (run_dir / "kit.json").exists() else None
+    if kit:                    # links come from the current settings, so newly added websites show up at once
+        cvf = run_dir / f"tailored_v{v}.txt"
+        kit["email_full"] = kit_email(kit, cvf.read_text(encoding="utf-8") if cvf.exists() else "")
+        kit["links"] = profile_links()
     af = app_folder_for_run(run_id)
     status = read_app(af).get("status") if af else None
     return {
@@ -400,9 +404,39 @@ def read_app(folder: Path) -> dict:
         return {}
 
 
+def profile_links() -> list:
+    """The candidate's own links from Settings -> About you (GitHub, portfolio, extra websites), for the email signature."""
+    src = PROFILE.sources()
+    out, seen = [], set()
+    def add(label, u):
+        u = (u or "").strip()
+        if not u:
+            return
+        if not re.match(r"https?://", u):
+            u = "https://" + u
+        if u.lower().rstrip("/") not in seen:
+            seen.add(u.lower().rstrip("/")); out.append({"label": label, "url": u})
+    add("Portfolio", src.get("portfolio"))
+    if src.get("github"):
+        add("GitHub", "https://github.com/" + src["github"])
+    for u in src.get("sites") or []:
+        host = re.sub(r"^(https?://)?(www\.)?", "", u).split("/")[0]
+        add(host.split(".")[0].capitalize() if host else "Website", u)
+    return out
+
+
+def kit_email(kit: dict, cv_text: str = "") -> str:
+    """Ready-to-send email: short body + name + links. Older kits without a body fall back to the InMail."""
+    body = (kit.get("email_body") or kit.get("inmail") or "").strip()
+    name = next((l.strip() for l in (cv_text or "").splitlines() if l.strip()), "")
+    sig = [name] if name and name.lower() not in body[-80:].lower() else []
+    sig += [f"{l['label']}: {l['url']}" for l in profile_links()]
+    return body + ("\n\n" + "\n".join(sig) if sig else "")
+
+
 def kit_markdown(kit: dict) -> str:
     out = ["# Application kit", "", "## Cover letter", "", kit.get("cover_letter", ""), "",
-           "## Email subject", "", kit.get("email_subject", ""), "", "## LinkedIn connection note", "", kit.get("recruiter_note", ""), "",
+           "## Email", "", "Subject: " + kit.get("email_subject", ""), "", kit.get("email_full") or kit.get("email_body", ""), "", "## LinkedIn connection note", "", kit.get("recruiter_note", ""), "",
            "## Message to the recruiter", "", kit.get("inmail", ""), "", "## Why do you want this role?", "", kit.get("why_role", ""), "",
            "## Likely interview questions", ""]
     for q in kit.get("interview_questions") or []:
@@ -450,6 +484,8 @@ def sync_app(run_id: str):
         files.setdefault("original", dst)
     if (run_dir / "kit.json").exists():
         kit = json.loads((run_dir / "kit.json").read_text(encoding="utf-8"))
+        cvf = run_dir / f"tailored_v{v}.txt"
+        kit["email_full"] = kit_email(kit, cvf.read_text(encoding="utf-8") if cvf.exists() else "")
         (d / "Application kit.md").write_text(kit_markdown(kit), encoding="utf-8")
         shutil.copy(run_dir / "kit.json", d / "kit.json")
         files["kit"] = "Application kit.md"

@@ -646,3 +646,61 @@ header .thwrap { margin-left:auto; }
 #optionsCard.ready .stepn { animation:none !important; }
 /* plain "Tailor my CV" button: no sparkle */
 .primary.go::before { display:none !important; }
+
+/* ================================================================ APPLICATION KIT: one section at a time, easy reading */
+.kitnav { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin-bottom:18px; }
+.kitnav button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:10px 14px; border-radius:12px; text-align:left;
+  background:var(--soft) !important; border:1px solid var(--line); color:var(--ink); transition:border-color .15s, background .15s; }
+.kitnav button b { font-size:13.5px; }
+.kitnav button small { font-size:11.5px; color:var(--mute); font-weight:500; }
+.kitnav button:hover { border-color:var(--acc2); }
+.kitnav button.on { background:var(--tint) !important; border-color:var(--g2); }
+.kitnav button.on b { color:var(--acc); }
+.kitsec { animation:paneIn .25s ease; }
+.kitbar { display:flex; justify-content:flex-end; gap:8px; margin-bottom:10px; }
+.kitbar .copy, .kch .copy, .mrow .copy { font-size:12px; padding:6px 12px; border-radius:999px; background:var(--soft2); color:var(--ink); border:1px solid var(--line); font-weight:600; }
+.kitbar .copy:hover, .kch .copy:hover, .mrow .copy:hover { border-color:var(--acc2); }
+.kdl { font-size:12px; padding:6px 12px; border-radius:999px; background:var(--soft2); color:var(--ink); border:1px solid var(--line); font-weight:600; text-decoration:none; }
+.kdl:hover { border-color:var(--acc2); }
+
+/* the email as a mail preview */
+.mail { border:1px solid var(--line); border-radius:16px; background:var(--card); overflow:hidden; max-width:760px; }
+.mrow { display:flex; align-items:center; gap:12px; padding:12px 18px; border-bottom:1px solid var(--line); background:var(--soft); }
+.mrow span { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:var(--mute); }
+.mrow b { flex:1; font-size:14px; }
+.mbody { padding:18px 20px 6px; }
+.mbody p, .letter p, .ktext p, .qa p { margin:0 0 12px; font-size:14.5px; line-height:1.7; color:var(--ink); }
+.msig { margin:0 20px 18px; padding-top:12px; border-top:1px dashed var(--line); font-size:13.5px; line-height:1.8; color:var(--mute); }
+.msig a { color:var(--acc); text-decoration:none; font-weight:600; } .msig a:hover { text-decoration:underline; }
+
+/* the cover letter as a page */
+.letter { max-width:720px; padding:30px 36px; border-radius:6px; background:var(--card); border:1px solid var(--line);
+  box-shadow:0 18px 40px -28px rgba(0,0,0,.5); font-family:Georgia, 'Times New Roman', serif; }
+.letter p { font-family:inherit; font-size:15px; line-height:1.75; }
+
+/* small cards (LinkedIn, why this role) */
+.kcard { border:1px solid var(--line); border-radius:14px; background:var(--card); margin-bottom:12px; max-width:760px; }
+.kch { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); }
+.kch b { font-size:13.5px; } .kch small { color:var(--mute); font-size:12px; } .kch .copy { margin-left:auto; }
+.ktext { padding:14px 16px 2px; }
+.kcard.why { border-left:3px solid var(--g2); }
+
+/* interview questions: numbered, one open at a time */
+.qlist { display:flex; flex-direction:column; gap:8px; }
+details.q { border:1px solid var(--line); border-radius:14px; background:var(--card); transition:border-color .15s; }
+details.q[open] { border-color:color-mix(in srgb, var(--g2) 45%, var(--line)); }
+details.q summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:12px; padding:12px 16px; font-weight:700; font-size:14px; }
+details.q summary::-webkit-details-marker { display:none; }
+details.q summary::after { content:'›'; margin-left:auto; font-size:18px; color:var(--mute); transition:transform .2s; }
+details.q[open] summary::after { transform:rotate(90deg); }
+details.q summary i { font-style:normal; flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800;
+  background:var(--soft2); color:var(--ink); }
+details.q[open] summary i { background:var(--g2); color:var(--onacc); }
+details.q.concern summary i { background:var(--amberbg); color:var(--amber); }
+.qa { padding:2px 16px 14px 54px; }
+.star { display:grid; grid-template-columns:92px 1fr; gap:12px; padding:8px 0; border-top:1px solid var(--line); }
+.star:first-child { border-top:0; }
+.star span { font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.07em; color:var(--acc); padding-top:3px; }
+.star p { margin:0 !important; font-size:14px !important; }
+.kitfoot { margin-top:18px; text-align:center; }
+@media (max-width:800px) { .qa { padding-left:16px; } .star { grid-template-columns:1fr; gap:2px; } .letter { padding:20px; } }
