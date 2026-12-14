@@ -232,11 +232,12 @@
   <h1 class="brand" style="margin:0" aria-label="CV Tailor">
     <svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="brandG" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" style="stop-color:var(--g1)"/><stop offset=".55" style="stop-color:var(--g2)"/><stop offset="1" style="stop-color:var(--g3)"/></linearGradient></defs>
-      <rect width="48" height="48" rx="14" fill="url(#brandG)"/>
-      <path d="M30.6 17.4A11 11 0 1 0 30.6 32.6" fill="none" style="stroke:var(--onacc)" stroke-width="5" stroke-linecap="round"/>
-      <path d="M22.5 25.2l4.6 4.6 10.4-11.2" fill="none" style="stroke:var(--onacc)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M38 6.5l1.3 3.2 3.2 1.3-3.2 1.3L38 15.5l-1.3-3.2-3.2-1.3 3.2-1.3z" style="fill:var(--onacc)" opacity=".9"/></svg>
-    <span class="wm">CV <em>Tailor</em></span></h1><span class="sub">Tailor your CV to any job. Keeps your formatting, stays honest.</span>
+      <g transform="rotate(-18 24 24)">
+        <path d="M24 3.5 L39 16.5 V40 a4.5 4.5 0 0 1 -4.5 4.5 H13.5 A4.5 4.5 0 0 1 9 40 V16.5 Z" fill="url(#brandG)" stroke="url(#brandG)" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="24" cy="15.5" r="3.2" style="fill:var(--card)"/>
+        <path d="M17 31.5l5 5 9.5-10.5" fill="none" style="stroke:var(--onacc)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </g></svg>
+    <span class="wm">cv<em>tailor</em></span></h1><span class="sub">Tailor your CV to any job. Keeps your formatting, stays honest.</span>
   <nav><button class="scout-only" data-view="tailor" data-side="inbox" title="Jobs that match you, found by the Chrome extension">Jobs for you <span id="navInbox"></span></button><button class="on" data-view="tailor" data-side="manual" title="Paste any job and tailor your CV to it">Tailor a CV</button><button class="scout-only" data-view="scout" title="Search job sites or paste job links">Find jobs</button><button data-view="apps">My applications <span id="appCount"></span></button><button data-view="settings" title="Job filters, your profile, AI engines">Settings</button></nav>
   <!-- Border colour picker: replaced by the theme menu (static/theme.js). Kept, hidden. -->
   <div class="palwrap hidden" id="palWrap" style="display:none">
@@ -623,6 +624,7 @@ async function loadState(renderLast) {
     document.body.classList.toggle('no-scout', !JOB_SCOUT);
     if (JOB_SCOUT && !wasOn) setSide(localStorage.getItem('cvt-side') || 'manual');
     savedCv = st.cv;
+    try { SECS.cv.auto(); SECS.cv.upd(); setTimeout(() => SECS.job.upd(), 50); } catch (_) {}
     $('profileNote').textContent = st.profile_version ? `Profile from ${fmtVer(st.profile_version)}: proven GitHub/portfolio skills can be added.` : 'No profile yet: build it on the Job search page.';
     $('savedCv').classList.toggle('hidden', !savedCv);
     if (savedCv) {
@@ -971,6 +973,67 @@ document.addEventListener('click', e => { if (!e.target.closest('#palWrap')) $('
 // $('themeBtn').onclick = () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 // setTheme(document.documentElement.dataset.theme || 'light');
 
+
+// ---------- Collapsible sections: click a heading to show / hide it. Your choice is remembered.
+const SECS = {};
+function collapsible(head, key, defOpen, summary) {
+  const body = document.createElement('div'), inner = document.createElement('div');
+  body.className = 'sec-b'; inner.className = 'sec-i'; body.appendChild(inner);
+  const stopAt = n => !n || (head.tagName === 'H3' && n.tagName === 'H3');
+  let n = head.nextElementSibling;
+  while (!stopAt(n)) { const nx = n.nextElementSibling; inner.appendChild(n); n = nx; }
+  head.after(body);
+  head.classList.add('sec-h'); head.tabIndex = 0; head.setAttribute('role', 'button');
+  head.insertAdjacentHTML('beforeend', '<span class="sec-sum"></span><span class="sec-chev" aria-hidden="true"></span>');
+  const pref = () => localStorage.getItem('cvt-sec-' + key);
+  const set = (open, save) => {
+    head.classList.toggle('open', open); body.classList.toggle('sec-closed', !open); head.setAttribute('aria-expanded', open);
+    if (save) localStorage.setItem('cvt-sec-' + key, open ? '1' : '0');
+  };
+  const upd = () => { try { head.querySelector('.sec-sum').textContent = summary ? summary() || '' : ''; } catch (_) {} };
+  head.onclick = e => { if (e.target.closest('a, input, select')) return; set(!head.classList.contains('open'), true); };
+  head.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); head.onclick(e); } };
+  new MutationObserver(upd).observe(inner, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+  const auto = () => { if (pref() === null) set(typeof defOpen === 'function' ? defOpen() : defOpen, false); };
+  pref() === null ? auto() : set(pref() === '1', false);
+  upd();
+  return SECS[key] = { set, upd, auto };
+}
+(function setupSections() {
+  const rows = id => [...document.querySelectorAll('#' + id + ' tr')];
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const sideCard = (sel, key, def, sum) => { const c = document.querySelector(sel); if (c) collapsible(c.querySelector('h2'), key, def, sum); };
+  sideCard('#manualPane .card:nth-of-type(1)', 'cv', () => !savedCv, () => savedCv ? '✓ ' + savedCv.name : (cvFile ? '✓ ' + cvFile.name : 'Not added yet'));
+  sideCard('#manualPane .card:nth-of-type(2)', 'job', true, () => {
+    const u = $('jdUrl').value.trim(), w = $('jdText').value.trim().split(/\s+/).filter(Boolean).length;
+    try { if (u) return new URL(u).hostname.replace(/^www\./, ''); } catch (_) {}
+    return w ? `${w} words` : 'Not added yet';
+  });
+  ['jdUrl', 'jdText'].forEach(id => $(id).addEventListener('input', () => SECS.job && SECS.job.upd()));
+  collapsible($('optionsCard').querySelector('h2'), 'make', true, null);
+  const ov = [...document.querySelectorAll('[data-pane=ov] > h3')];
+  const OV = {
+    'Job fit': ['fit', () => [$('fitScore').textContent, $('fitVerdict').textContent].filter(Boolean).join(' · ')],
+    'Red alerts & warnings': ['flags', () => {
+      const c = document.querySelectorAll('#flags .flag.critical').length, w = document.querySelectorAll('#flags .flag.warning').length;
+      return c + w ? [c && plural(c, 'red alert'), w && plural(w, 'warning')].filter(Boolean).join(' · ') : 'None';
+    }],
+    'Why you fit': ['why', () => plural(document.querySelectorAll('#strengths li').length, 'reason')],
+    'Requirements checklist': ['req', () => `${document.querySelectorAll('#reqTable .p-met').length} of ${rows('reqTable').length} met`],
+    'ATS check': ['ats', () => {
+      const bad = document.querySelectorAll('#atsTable .p-fail, #atsTable .p-warn').length;
+      return bad ? plural(bad, 'thing') + ' to fix' : `All ${rows('atsTable').length} passed`;
+    }],
+  };
+  ov.forEach(h => { const m = OV[h.textContent.trim()]; if (m) collapsible(h, m[0], false, m[1]); });
+  document.querySelectorAll('[data-pane=ch] h3, [data-pane=kw] h3').forEach(h => {
+    const t = h.textContent.trim();
+    if (t.startsWith('Summary of changes')) collapsible(h, 'chg', true, () => plural(rows('chTable').length, 'change'));
+    else if (t.startsWith('Line by line')) collapsible(h, 'diff', false, () => plural(document.querySelectorAll('#diffList .diff').length, 'line'));
+    else if (t.startsWith('Suggestions')) collapsible(h, 'sug', false, () => plural(document.querySelectorAll('#sugList li').length, 'idea'));
+  });
+})();
+
 // ---------- Job inbox (left panel)
 let sideMode = localStorage.getItem('cvt-side') || 'manual', selJob = null, inboxJobs = [];
 const fmtVer = v => v ? v.replace(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2}).*/, '$1-$2-$3 $4:$5') : '';
@@ -983,7 +1046,7 @@ function setSide(m) {
   $('inboxPane').classList.toggle('hidden', m !== 'inbox'); $('manualPane').classList.toggle('hidden', m !== 'manual');
   $('go').textContent = m === 'inbox' ? 'Tailor CV for this job' : 'Tailor my CV';
   if (m === 'manual') $('optionsCard').classList.remove('hidden');
-  $('makeTitle').textContent = m === 'inbox' ? 'Tailor your CV for the selected job' : '3 · Make it';
+  $('makeTitle').firstChild.nodeValue = m === 'inbox' ? 'Tailor your CV for the selected job' : '3 · Make it';
   if (typeof markNav === 'function') markNav();
   if (m === 'inbox') loadInbox();
 }

@@ -3,13 +3,13 @@
 // - Appearance: Light, Dark or Auto (follows Windows). Saved in this browser only.
 (function () {
   var THEMES = [
-    { id: 'ocean', name: 'Ocean', sw: 'linear-gradient(135deg,#1877f2,#00b2ff)' },
-    { id: 'sunset', name: 'Sunset', sw: 'linear-gradient(135deg,#f58529,#dd2a7b 55%,#8134af)' },
-    { id: 'emerald', name: 'Emerald', sw: 'linear-gradient(135deg,#1ed760,#14833c)' },
-    { id: 'crimson', name: 'Crimson', sw: 'linear-gradient(135deg,#ff3d47,#b20710 70%,#141414)' },
-    { id: 'graphite', name: 'Graphite', sw: 'linear-gradient(135deg,#0f1419,#536471 60%,#e7e9ea)' },
-    { id: 'violet', name: 'Violet', sw: 'linear-gradient(135deg,#7c3aed,#c026d3)' },
-    { id: 'aurora', name: 'Aurora', sw: 'linear-gradient(135deg,#06b6d4,#3b82f6 50%,#6366f1)' },
+    { id: 'ocean', style: 'Clean', name: 'Ocean', sw: 'linear-gradient(135deg,#1877f2,#00b2ff)' },
+    { id: 'sunset', style: 'Glass', name: 'Sunset', sw: 'linear-gradient(135deg,#f58529,#dd2a7b 55%,#8134af)' },
+    { id: 'emerald', style: 'Bold', name: 'Emerald', sw: 'linear-gradient(135deg,#1ed760,#14833c)' },
+    { id: 'crimson', style: 'Cinema', name: 'Crimson', sw: 'linear-gradient(135deg,#ff3d47,#b20710 70%,#141414)' },
+    { id: 'graphite', style: 'Minimal', name: 'Graphite', sw: 'linear-gradient(135deg,#0f1419,#536471 60%,#e7e9ea)' },
+    { id: 'violet', style: 'Dreamy', name: 'Violet', sw: 'linear-gradient(135deg,#7c3aed,#c026d3)' },
+    { id: 'aurora', style: 'Flow', name: 'Aurora', sw: 'linear-gradient(135deg,#06b6d4,#3b82f6 50%,#6366f1)' },
   ];
   var ls = window.localStorage, root = document.documentElement;
   var ids = THEMES.map(function (t) { return t.id; });
@@ -33,7 +33,7 @@
   }
   if (dark && dark.addEventListener) dark.addEventListener('change', function () { if (mode === 'auto') apply(); });
 
-  var nameOf = function (id) { return (THEMES.filter(function (t) { return t.id === id; })[0] || {}).name || id; };
+  var nameOf = function (id) { var t = THEMES.filter(function (t) { return t.id === id; })[0]; return t ? t.name + ' · ' + t.style : id; };
   var API = window.CVT_THEME = {
     themes: THEMES,
     get: function () { return { palette: pal, mode: mode, theme: resolved(), def: def }; },
@@ -61,8 +61,8 @@
     btn.parentNode.insertBefore(wrap, btn); wrap.appendChild(btn);
     var pop = document.createElement('div'); pop.className = 'thpop hidden'; pop.id = 'thPop';
     pop.innerHTML = '<div class="th-h">Theme</div><div class="th-grid">' +
-      THEMES.map(function (t) { return '<button class="th-card" data-id="' + t.id + '"><i style="background:' + t.sw + '"></i>' + t.name + '</button>'; }).join('') +
-      '<button class="th-card rand" data-id="__random" title="Pick another random theme"><i></i>Shuffle</button></div>' +
+      THEMES.map(function (t) { return '<button class="th-card" data-id="' + t.id + '"><i style="background:' + t.sw + '"></i>' + t.name + '<small>' + t.style + '</small></button>'; }).join('') +
+      '<button class="th-card rand" data-id="__random" title="Pick another random theme"><i></i>Shuffle<small>Random</small></button></div>' +
       '<div class="th-h">Appearance</div><div class="th-seg"><button data-m="light">Light</button><button data-m="dark">Dark</button><button data-m="auto">Auto</button></div>' +
       '<div class="th-h">When CV Tailor opens</div>' +
       '<label class="th-opt"><input type="radio" name="thdef" value="random"><span>Surprise me<small>A different random theme every time</small></span></label>' +
