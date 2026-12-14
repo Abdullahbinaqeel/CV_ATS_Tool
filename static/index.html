@@ -1800,23 +1800,46 @@ setInterval(syncTick, 4000);
 loadState(true);
 
 // ---------- First-time tour (once; saved in settings as setup.tour_done; replay from Settings)
+// A "fitting" with Atti the tailor: four words to remember (Drop · Paste · Tailor · Send), then the extras.
+const ATTI = `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 11 L11.5 41 M24 11 L36.5 41" stroke="currentColor" stroke-width="6" stroke-linecap="round" fill="none"/>
+  <path d="M16.2 30.5 H31.8" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0.01 4.2" fill="none"/>
+  <circle cx="24" cy="9" r="5.2" fill="var(--card)" stroke="currentColor" stroke-width="3.6"/></svg>`;
 const TOUR = () => {
   const scout = JOB_SCOUT && !(SETTINGS && SETTINGS.setup && SETTINGS.setup.mode === 'manual');
   const nav = (v, side) => `nav button[data-view=${v}]` + (side ? `[data-side=${side}]` : '');
+  const has = !!current;
   return [
-    { title: 'Welcome to Atelier 👋', text: 'A 30-second tour of where everything is. You can skip it any time.' },
-    scout && { sel: nav('tailor', 'inbox'), go: ['tailor', 'inbox'], title: 'Jobs for you',
-      text: 'Jobs found by the Chrome extension that fit your CV, best first. Click a job to see why it fits and what is missing, then tailor your CV for it.' },
-    { sel: nav('tailor', 'manual'), go: ['tailor', 'manual'], title: 'Tailor a CV',
-      text: 'Have a job in mind? Paste its link or description here and get your CV rewritten for it, in your own Word format and as a PDF.' },
-    scout && { sel: nav('scout'), go: ['scout'], title: 'Find jobs',
-      text: 'Search LinkedIn, Indeed or Rozee.pk in one click, or paste job links. Every job is checked against your CV for you.' },
-    { sel: nav('apps'), go: ['apps'], title: 'My applications',
-      text: 'Every CV you make is saved here with its cover letter. Mark where you applied and track interviews and offers.' },
-    { sel: nav('settings'), go: ['settings'], title: 'Settings',
-      text: JOB_SCOUT ? 'Change the jobs you want, your GitHub / portfolio, and which AI is used. You can run the setup guide or this tour again from here.'
-        : 'Add your GitHub / portfolio so the AI knows your real skills. You can run the setup guide or this tour again from here.' },
-    scout && { title: 'One last tip', text: 'Pin the Atelier icon in Chrome (click the puzzle piece 🧩, then the pin). Click it on any job site to find jobs that fit you.' },
+    { center: true, hello: true, title: "Hi, I'm Atti, your tailor ✂️",
+      text: 'I make your CV fit each job like a made-to-measure suit. It only takes <b>4 moves</b>. Remember these words:',
+      words: true },
+    scout && { sel: nav('tailor', 'inbox'), go: ['tailor', 'inbox'], word: 'Bonus', title: 'Jobs for you',
+      text: 'Jobs the Chrome extension found that fit your CV, best first. Click one to see why it fits, then tailor for it.' },
+    { sel: '#manualPane > .card:nth-of-type(1)', go: ['tailor', 'manual'], word: 'Drop', n: 1, title: 'Drop your CV',
+      text: 'Drop your CV here once and I remember it. A <b>Word (.docx)</b> file keeps your exact design; PDF works too.' },
+    { sel: '#manualPane > .card:nth-of-type(2)', go: ['tailor', 'manual'], word: 'Paste', n: 2, title: 'Paste the job',
+      text: 'Paste a job link (LinkedIn works) and hit <b>Fetch</b>, or switch to <b>Paste text</b> or <b>File</b>.' },
+    { sel: '#optionsCard', go: ['tailor', 'manual'], word: 'Tailor', n: 3, title: 'Tailor it',
+      text: 'I pull the job’s key skills out as chips. <b>Tap the ones you really have</b> and I’ll bring them forward. Need more? Hit <b>More +</b>. Then press <b>Tailor my CV</b>.' },
+    { sel: has ? '.scores' : '#emptyCard', go: ['tailor', 'manual'], word: 'Check', title: 'See how well it fits',
+      text: has ? 'Your <b>CV match</b> before → after, your real <b>job fit</b>, and the <b>ATS check</b>. Below: red alerts that could hold you back, and what to do about each.'
+        : 'Your results land here: CV match before → after, your real job fit, an ATS check, and red alerts with what to do.' },
+    has && { sel: '.tabs', go: ['tailor', 'manual'], word: 'Check', title: 'Look closer',
+      text: 'Preview the <b>Tailored CV</b>, see <b>What changed</b> line by line, check <b>Keywords</b>, and open your <b>Application kit</b>.' },
+    { sel: has ? '.nextsteps' : null, center: !has, go: ['tailor', 'manual'], word: 'Send', n: 4, title: 'Send it',
+      text: 'Download your CV as <b>PDF or Word</b>, then open your kit: a cover letter, a short email that opens straight in <b>Gmail or Outlook</b> with your links, and interview prep.' },
+    scout && { sel: nav('scout'), go: ['scout'], word: 'Bonus', title: 'Find jobs',
+      text: 'Search LinkedIn, Indeed or Rozee.pk in one click, or paste job links. I check every job against your CV.' },
+    { sel: nav('apps'), go: ['apps'], word: 'Track', title: 'Keep score',
+      text: 'Every CV you make is saved here with its kit. Mark where you applied and follow interviews and offers.' },
+    { sel: nav('settings'), go: ['settings'], word: 'Boost', title: 'Tell me about you',
+      text: 'Add your GitHub, portfolio and <b>more websites</b>. I find proven skills your CV forgets, and put your links in every email.' },
+    { sel: '#themeBtn', go: ['tailor', 'manual'], word: 'Style', title: 'Make it yours',
+      text: 'Seven themes, light or dark. Pick a favourite, or let me surprise you each time.' },
+    { sel: '#sideBtn', go: ['tailor', 'manual'], word: 'Space', title: 'Need more room?',
+      text: 'Hide the left panel to read your results full width. Click again to bring it back.' },
+    scout && { center: true, word: 'Bonus', title: 'One last tip', text: 'Pin the Atelier icon in Chrome (puzzle piece 🧩, then the pin). Click it on any job site to find jobs that fit you.' },
+    { center: true, finale: true, title: 'You’re all set! 🎉', text: 'Just remember the 4 moves:', words: true,
+      foot: 'Replay this tour any time from <b>Settings</b>.' },
   ].filter(Boolean);
 };
 const T = { i: 0, steps: [], back: null };
@@ -1824,12 +1847,15 @@ function startTour() {
   if (document.querySelector('.tour-tip') || !$('viewSetup').classList.contains('hidden')) return;
   T.steps = TOUR(); T.i = 0; T.back = [curView, sideMode];
   document.body.insertAdjacentHTML('beforeend', `<div class="tour-block" id="tourBlock"></div><div class="tour-spot" id="tourSpot"></div>
-    <div class="tour-tip" id="tourTip" role="dialog" aria-live="polite"><h4 id="tourT"></h4><p id="tourX"></p>
-    <div class="tnav"><span class="cnt" id="tourN"></span><button class="link" id="tourSkip">Skip tour</button>
-    <button class="ghost" id="tourBack">Back</button><button class="primary" id="tourNext" style="width:auto;margin:0">Next</button></div></div>`);
+    <div class="tour-tip" id="tourTip" role="dialog" aria-live="polite">
+      <div class="tt-head"><span class="atti" id="tourAtti">${ATTI}</span><span class="tt-word" id="tourW"></span><button class="tt-x" id="tourSkip" title="Skip the tour (Esc)">✕</button></div>
+      <h4 id="tourT"></h4><p id="tourX"></p><div id="tourExtra"></div>
+      <div class="tt-thread" id="tourThread"></div>
+      <div class="tnav"><button class="ghost" id="tourBack">Back</button><span class="cnt" id="tourN"></span><button class="primary" id="tourNext">Next</button></div></div>`);
   $('tourSkip').onclick = () => endTour();
   $('tourBack').onclick = () => { if (T.i) { T.i--; drawTour(); } };
   $('tourNext').onclick = () => { if (T.i < T.steps.length - 1) { T.i++; drawTour(); } else endTour(); };
+  $('tourThread').innerHTML = T.steps.map(() => '<i></i>').join('');
   document.addEventListener('keydown', tourKeys);
   window.addEventListener('resize', drawTour);
   drawTour();
@@ -1839,29 +1865,71 @@ function tourKeys(e) {
   if (e.key === 'ArrowRight' || e.key === 'Enter') { e.preventDefault(); $('tourNext').click(); }
   if (e.key === 'ArrowLeft') $('tourBack').click();
 }
+const MOVES = ['Drop', 'Paste', 'Tailor', 'Send'];
 function drawTour() {
   const st = T.steps[T.i]; if (!st || !$('tourTip')) return;
   if (st.go) goView(st.go[0], st.go[1]);
-  $('tourT').textContent = st.title; $('tourX').textContent = st.text;
-  $('tourN').textContent = `${T.i + 1} of ${T.steps.length}`;
+  const tip = $('tourTip'), spot = $('tourSpot');
+  tip.classList.remove('pop'); void tip.offsetWidth; tip.classList.add('pop');
+  tip.classList.toggle('wide', !!(st.center));
+  $('tourT').innerHTML = st.title; $('tourX').innerHTML = st.text;
+  $('tourW').innerHTML = st.word ? (st.n ? `<b>${st.n}</b>` : '') + esc(st.word) : '';
+  $('tourW').className = 'tt-word' + (st.n ? ' move' : '') + (st.word ? '' : ' hidden');
+  // the 4 moves as a row of chips; the current move lights up
+  const cur = st.n || 0;
+  $('tourExtra').innerHTML = (st.words ? `<div class="tt-moves${st.finale ? ' recap' : ''}">${MOVES.map((w, k) =>
+      `<span style="animation-delay:${k * 120}ms"><b>${k + 1}</b>${w}</span>`).join('<em>→</em>')}</div>` : '') +
+    (st.foot ? `<div class="tt-foot">${st.foot}</div>` : '');
+  document.querySelectorAll('#tourThread i').forEach((d, k) => { d.className = k < T.i ? 'done' : k === T.i ? 'on' : ''; });
+  $('tourN').textContent = `${T.i + 1} / ${T.steps.length}`;
   $('tourBack').style.visibility = T.i ? 'visible' : 'hidden';
-  $('tourNext').textContent = T.i === T.steps.length - 1 ? 'Done' : 'Next';
-  const tip = $('tourTip'), spot = $('tourSpot'), el = st.sel && document.querySelector(st.sel);
+  $('tourNext').textContent = T.i === 0 ? 'Show me' : T.i === T.steps.length - 1 ? "Let's go" : 'Next';
+  $('tourAtti').classList.toggle('wave', !!(st.hello || st.finale));
+  if (st.finale) tourConfetti();
+  let el = st.sel && document.querySelector(st.sel);
+  if (el && !el.offsetParent && el !== document.body) el = null;
+  const place = () => {
+    const W = innerWidth, H = innerHeight, tw = tip.offsetWidth, th = tip.offsetHeight;
+    if (!el) {
+      Object.assign(spot.style, { left: W / 2 + 'px', top: H / 2 + 'px', width: '0px', height: '0px' });
+      spot.classList.add('none');
+      Object.assign(tip.style, { left: (W - tw) / 2 + 'px', top: Math.max(70, (H - th) / 2) + 'px' }); return;
+    }
+    spot.classList.remove('none');
+    const r = el.getBoundingClientRect(), pad = 8;
+    const top = Math.max(4, r.top - pad), bottom = Math.min(H - 4, r.bottom + pad);
+    Object.assign(spot.style, { left: r.left - pad + 'px', top: top + 'px', width: r.width + pad * 2 + 'px', height: bottom - top + 'px' });
+    let x, y;
+    if (r.right + 20 + tw < W) { x = r.right + 20; y = r.top; }                 // right of it
+    else if (r.left - 20 - tw > 0) { x = r.left - 20 - tw; y = r.top; }        // left of it
+    else if (r.bottom + 18 + th < H) { x = r.left + r.width / 2 - tw / 2; y = r.bottom + 18; }   // below
+    else { x = r.left + r.width / 2 - tw / 2; y = r.top - 18 - th; }           // above
+    Object.assign(tip.style, { left: Math.min(Math.max(12, x), W - tw - 12) + 'px', top: Math.min(Math.max(70, y), H - th - 12) + 'px' });
+  };
   if (el) {
-    const r = el.getBoundingClientRect(), pad = 6;
-    Object.assign(spot.style, { display: 'block', left: r.left - pad + 'px', top: r.top - pad + 'px', width: r.width + pad * 2 + 'px', height: r.height + pad * 2 + 'px' });
-    const left = Math.min(Math.max(12, r.left + r.width / 2 - 170), innerWidth - 352);
-    Object.assign(tip.style, { left: left + 'px', top: r.bottom + 16 + 'px' });
-  } else {   // no target: a centred card over a dimmed page
-    Object.assign(spot.style, { display: 'block', left: innerWidth / 2 + 'px', top: innerHeight / 2 + 'px', width: '0px', height: '0px' });
-    Object.assign(tip.style, { left: innerWidth / 2 - 170 + 'px', top: Math.max(80, innerHeight / 2 - 110) + 'px' });
+    const r = el.getBoundingClientRect();
+    if (r.top < 70 || r.bottom > innerHeight) el.scrollIntoView({ behavior: 'instant', block: r.height > innerHeight - 140 ? 'start' : 'center' });
   }
+  place(); setTimeout(place, 60);
   $('tourNext').focus();
+}
+function tourConfetti() {
+  const box = document.createElement('div'); box.className = 'confetti';
+  const cols = [getComputedStyle(document.documentElement).getPropertyValue('--g2').trim() || '#7c3aed', '#f59e0b', '#22c55e', '#3b82f6', '#ec4899'];
+  for (let k = 0; k < 70; k++) {
+    const c = document.createElement('i');
+    c.style.cssText = `left:${Math.random() * 100}%;background:${cols[k % cols.length]};animation-delay:${Math.random() * .5}s;` +
+      `animation-duration:${1.8 + Math.random() * 1.4}s;--dx:${(Math.random() - .5) * 220}px;--r:${Math.random() * 720 - 360}deg;` +
+      `width:${6 + Math.random() * 6}px;height:${8 + Math.random() * 8}px`;
+    box.append(c);
+  }
+  document.body.append(box); setTimeout(() => box.remove(), 3800);
 }
 async function endTour() {
   ['tourBlock', 'tourSpot', 'tourTip'].forEach(id => $(id) && $(id).remove());
   document.removeEventListener('keydown', tourKeys); window.removeEventListener('resize', drawTour);
   if (T.back) goView(T.back[0], T.back[0] === 'tailor' ? T.back[1] : undefined);
+  scrollTo({ top: 0, behavior: 'instant' });
   try { const r = await post('/api/settings', { patch: { setup: { tour_done: true } } }); SETTINGS = r.settings; if (ST) ST.settings = SETTINGS; } catch (_) {}
 }
 $('rerunTour').onclick = () => startTour();
