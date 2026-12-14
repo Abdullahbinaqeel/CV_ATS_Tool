@@ -57,12 +57,12 @@ class EngineFallback(unittest.TestCase):
         Fake.calls.clear()
         engine._COOLDOWN.clear()
 
-    def test_short_rate_limit_is_retried(self):
-        Fake.script = {"groq": [(429, {"Retry-After": "1"}, {"error": "slow down"}), (200, {}, GOOD)]}
-        data, used = engine.call_chain(["groq"], "s", "p", SCH, self.tmp)
-        self.assertEqual((data, used), ({"ok": True}, "groq"))
+    def test_rate_limit_switches_engine_at_once(self):
+        Fake.script = {"groq": [(429, {"Retry-After": "1"}, {"error": "slow down"})], "openai": [(200, {}, GOOD)]}
+        data, used = engine.call_chain(["groq", "openai"], "s", "p", SCH, self.tmp)
+        self.assertEqual((data, used), ({"ok": True}, "openai"))
         self.assertEqual(len(Fake.calls), 2)
-        self.assertGreaterEqual(Fake.calls[1][2] - Fake.calls[0][2], 0.9)     # waited for Retry-After
+        self.assertLess(Fake.calls[1][2] - Fake.calls[0][2], 0.9)            # no waiting: switched straight away
 
     def test_quota_falls_back_and_cools_down(self):
         Fake.script = {"groq": [(429, {"Retry-After": "3600"}, {"error": "daily quota"})], "openai": [(200, {}, GOOD)]}

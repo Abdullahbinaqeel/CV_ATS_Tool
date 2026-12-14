@@ -345,7 +345,7 @@ def _post(url, body, headers, timeout=TIMEOUT, tries=3):
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read().decode("utf-8")
         except urllib.error.HTTPError as e:
-            if e.code in (429, 500, 502, 503, 504) and i < tries - 1:
+            if e.code in (500, 502, 503, 504) and i < tries - 1:   # 429 = exhausted: fail fast so the caller switches engine
                 ra = e.headers.get("Retry-After") or ""
                 wait = float(ra) if re.fullmatch(r"\d+(\.\d+)?", ra.strip()) else 5 * (i + 1)
                 if wait > 30:          # e.g. a daily quota: give up now so the caller can fall back
@@ -409,6 +409,43 @@ def engine_ok(model: str) -> bool:
     return model in CLAUDE_MODELS and bool(claude_exe())
 
 
+_EXHAUSTED = re.compile(r"\b(429|402|529)\b|rate.?limit|quota|exhaust|usage limit|limit reached|hit your limit|"
+                        r"insufficient|credit|billing|overloaded|too many requests", re.I)
+
+
+def is_exhausted(err) -> bool:
+    """True when an engine failed because it ran out (rate limit, quota, credits), not because of the request."""
+    return bool(_EXHAUSTED.search(str(err)))
+
+
+def _cool(m: str, secs=600):
+    for x in (CLAUDE_MODELS if m in CLAUDE_MODELS else (m,)):    # all Claude CLI models share one account limit
+        _COOLDOWN[x] = time.time() + secs
+
+
+STRONG = ("anthropic", "openai", "gemini", "nemotron", "groq", "openrouter", "mistral", "deepseek", "together", "xai",
+          "sonnet", "haiku")
+
+
+def call_fallback(system, prompt, sch, model: str, workdir: Path, tag="tailor", timeout=TIMEOUT, on_switch=None):
+    """Use the chosen engine; the moment it is exhausted (rate limit / quota / credits), switch to the next
+    available one. Other errors are raised as they are. Returns (data, engine_used)."""
+    engines = chain(model, extra=STRONG) or [model]
+    ready = [m for m in engines if _COOLDOWN.get(m, 0) <= time.time()] or engines[:1]
+    last = None
+    for i, m in enumerate(ready):
+        try:
+            return call(system, prompt, sch, m, workdir, tag=tag, timeout=timeout), m
+        except Exception as e:
+            if not is_exhausted(e) or i == len(ready) - 1:
+                raise
+            _cool(m)
+            last = e
+            if on_switch:
+                on_switch(m, ready[i + 1])
+    raise last or RuntimeError("No AI engine is available.")
+
+
 def chain(first: str, extra=("nemotron", "groq", "gemini", "openai", "anthropic", "openrouter", "mistral", "deepseek",
                               "together", "xai", "haiku")) -> list:
     """The chosen engine first, then every other usable engine as a fallback."""
@@ -438,8 +475,8 @@ def call_chain(engines: list, system, prompt, sch, workdir: Path, tag="screen", 
                     continue
             except Exception as e:
                 err = f"{m}: {e}"
-                if "429" in str(e) or "rate" in str(e).lower() or "quota" in str(e).lower():
-                    _COOLDOWN[m] = time.time() + 600
+                if is_exhausted(e):
+                    _cool(m)
             errors.append(err[:300])
             break
     raise RuntimeError("All AI engines failed. " + " | ".join(errors) if errors else "No AI engine is available.")

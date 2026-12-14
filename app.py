@@ -176,6 +176,8 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
 
     set_job(jid, step=f"{label} is {'applying your changes' if instruction else 'reading the job and rewriting your CV'}... "
                       "(1-4 minutes)")
+    def switched(old, new):
+        set_job(jid, step=f"{engine.engine_label(old)} is out of credits or rate-limited; switched to {engine.engine_label(new)}...")
     docx_out = run_dir / f"tailored_v{new_v}.docx"
     pdf_out = run_dir / f"tailored_v{new_v}.pdf"
     diff = None
@@ -185,7 +187,7 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
         system, prompt = engine.build_tailor_prompt("docx", original_text, jd_text, opts, paragraphs=docx_edit.for_prompt(items),
                                                     base_text=meta.get("start_docx"), instruction=instruction,
                                                     prev_analysis=prev_analysis, profile_md=profile_md)
-        data = engine.call(system, prompt, engine.schema("docx"), model, run_dir)
+        data, used = engine.call_fallback(system, prompt, engine.schema("docx"), model, run_dir, on_switch=switched)
         set_job(jid, step="Applying the edits to your Word file...")
         diff = docx_edit.apply_edits(src, docx_out, data.get("edits"))
         after_text = docx_edit.doc_text(docx_out)
@@ -199,7 +201,7 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
             base_text = (run_dir / "base_cv.txt").read_text(encoding="utf-8")
         system, prompt = engine.build_tailor_prompt("template", original_text, jd_text, opts, base_text=base_text,
                                                     instruction=instruction, prev_analysis=prev_analysis, profile_md=profile_md)
-        data = engine.call(system, prompt, engine.schema("template"), model, run_dir)
+        data, used = engine.call_fallback(system, prompt, engine.schema("template"), model, run_dir, on_switch=switched)
         if not isinstance(data.get("cv"), dict) or not data["cv"].get("sections"):
             raise RuntimeError("The AI returned an incomplete CV. Try again or pick another model.")
         render.normalize(data)
@@ -223,7 +225,7 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
         (run_dir / f"preview_v{new_v}.html").write_text(render.render_html(data, highlight=True), encoding="utf-8")
     data["ats"] = scoring.ats_check(after_text, docx_out if mode == "docx" else None, pages_before, pages_after, data["keywords"])
     data["diff"] = diff
-    data["engine"] = label
+    data["engine"] = engine.engine_label(used)
     (run_dir / f"result_v{new_v}.json").write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     (run_dir / f"tailored_v{new_v}.txt").write_text(after_text, encoding="utf-8")
 
@@ -344,7 +346,8 @@ def kit_worker(jid: str, run_dir: Path, model: str):
     jd_text = (run_dir / "jd.txt").read_text(encoding="utf-8")
     set_job(jid, step=f"{engine.engine_label(model)} is writing your cover letter, messages and interview prep...")
     system, prompt = engine.build_kit_prompt(cv_text, jd_text, data)
-    kit = engine.call(system, prompt, engine.KIT_SCHEMA, model, run_dir, tag="kit")
+    kit, _ = engine.call_fallback(system, prompt, engine.KIT_SCHEMA, model, run_dir, tag="kit",
+                                  on_switch=lambda o, n: set_job(jid, step=f"Switched to {engine.engine_label(n)}..."))
     (run_dir / "kit.json").write_text(json.dumps(kit, indent=2, ensure_ascii=False), encoding="utf-8")
     lines = [l.strip() for l in cv_text.splitlines() if l.strip()]
     contact = next((l for l in lines[:6] if "@" in l or re.search(r"\+?\d[\d\s]{7,}", l)), "")

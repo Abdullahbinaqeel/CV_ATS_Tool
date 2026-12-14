@@ -641,3 +641,8 @@ header .thwrap { margin-left:auto; }
 [data-theme] .bar i:not(.before), [data-palette=aurora] .bar i:not(.before) { background:var(--g2) !important; animation:none !important; }
 [data-theme] .dl.postl, [data-theme] .dl.postl:hover { background:var(--soft2) !important; color:var(--ink) !important; box-shadow:none !important; border:1px solid var(--line); }
 [data-theme] .dl.postl:hover { border-color:var(--acc2); }
+/* step badges always show their number (filled once the step is done); no stars or ticks */
+.card.done .stepn::before, #optionsCard.ready .stepn::before { content:attr(data-n) !important; font-size:13px !important; }
+#optionsCard.ready .stepn { animation:none !important; }
+/* plain "Tailor my CV" button: no sparkle */
+.primary.go::before { display:none !important; }
