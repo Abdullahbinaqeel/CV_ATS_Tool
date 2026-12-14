@@ -257,9 +257,9 @@
     </div>
     <div id="manualPane">
     <div class="card">
-      <h2>1 · Your CV</h2>
-      <div class="saved hidden" id="savedCv"><div>Saved CV: <b id="savedName"></b><br><small id="savedMeta"></small></div><button class="link" id="forgetCv">Forget</button></div>
-      <div class="drop" id="cvDrop">Drop your CV here or click to choose<br><small>Word (.docx) keeps your exact formatting · PDF, TXT also work</small></div>
+      <h2><span class="stepn" data-n="1"></span><span class="stept">Your CV</span></h2>
+      <div class="saved hidden" id="savedCv"><span class="fileic" id="savedExt">DOC</span><div class="fmeta"><b id="savedName"></b><small id="savedMeta"></small></div><button class="link" id="forgetCv">Forget</button></div>
+      <div class="drop" id="cvDrop"><span class="dz-ic"></span><b>Drop your CV here</b><small>or click to browse · Word (.docx) keeps your exact formatting</small></div>
       <input type="file" id="cvFile" accept=".docx,.pdf,.txt,.md" hidden>
       <div id="fmtOk" class="box ok hidden">✓ Word file: your formatting will be kept exactly. Only the words change.</div>
       <div id="pdfAsk" class="box warn hidden">
@@ -269,28 +269,44 @@
         <label class="radio"><input type="radio" name="pdfmode" value="convert" checked><span>Convert my PDF to Word <small>Keeps your layout as closely as possible. Check the result.</small></span></label>
         <label class="radio"><input type="radio" name="pdfmode" value="template"><span>Use a clean ATS template <small>A new, simple, ATS-proof design.</small></span></label>
       </div>
-      <button class="link" id="cvPasteBtn" style="margin-top:8px">or paste CV text instead</button>
+      <button class="link" id="cvPasteBtn" style="margin-top:8px">✎ or paste CV text instead</button>
       <textarea id="cvText" rows="6" class="hidden" placeholder="Paste your CV text (uses the clean ATS template)..."></textarea>
       <div id="baseBox" class="hidden"><label class="lbl">Start from</label>
         <label class="radio"><input type="radio" name="base" value="original" checked><span>My original CV</span></label>
         <label class="radio"><input type="radio" name="base" value="last"><span>My last tailored CV <small id="lastInfo"></small></span></label></div>
     </div>
     <div class="card">
-      <h2>2 · The job</h2>
-      <label class="lbl" style="margin-top:0">Job link (LinkedIn or any job site)</label>
-      <div class="refine" style="margin-top:0"><input type="text" id="jdUrl" placeholder="https://www.linkedin.com/jobs/view/..."><button class="ghost" id="fetchBtn">Fetch</button></div>
-      <div class="note" id="fetchNote"></div>
-      <label class="lbl">or paste the job description</label>
-      <textarea id="jdText" rows="9" placeholder="Paste the full job description here..."></textarea>
-      <button class="link" id="jdFileBtn" style="margin-top:8px">or upload it as a file</button>
-      <input type="file" id="jdFile" accept=".pdf,.docx,.txt,.md" hidden>
-      <div class="note" id="jdFileName"></div>
+      <h2><span class="stepn" data-n="2"></span><span class="stept">The job</span></h2>
+      <div class="jtabs" role="tablist">
+        <button class="jtab on" data-jt="link" role="tab"><i class="ji ji-link"></i>Link</button>
+        <button class="jtab" data-jt="text" role="tab"><i class="ji ji-text"></i>Paste text</button>
+        <button class="jtab" data-jt="file" role="tab"><i class="ji ji-file"></i>File</button><span class="jglide"></span></div>
+      <div class="jpane" data-jp="link">
+        <div class="urlbox"><i class="ji ji-link"></i><input type="text" id="jdUrl" placeholder="Paste a LinkedIn or any job link"><button class="ghost" id="fetchBtn">Fetch</button></div>
+        <div class="note" id="fetchNote"></div>
+        <button class="loaded hidden" id="jdLoaded"></button>
+      </div>
+      <div class="jpane hidden" data-jp="text">
+        <textarea id="jdText" rows="9" placeholder="Paste the full job description here..."></textarea>
+      </div>
+      <div class="jpane hidden" data-jp="file">
+        <button class="drop mini" id="jdFileBtn"><span class="dz-ic"></span><b>Choose the job file</b><small>PDF, Word or text</small></button>
+        <input type="file" id="jdFile" accept=".pdf,.docx,.txt,.md" hidden>
+        <div class="note" id="jdFileName"></div>
+      </div>
     </div>
     </div>
     <div class="card" id="optionsCard">
-      <h2 id="makeTitle">3 · Make it</h2>
-      <label class="lbl" style="margin-top:0">Anything to add? (optional)</label>
-      <textarea id="notes" rows="2" placeholder="e.g. Emphasise leadership. I'm open to relocating."></textarea>
+      <h2 id="makeTitle"><span class="stepn" data-n="3"></span><span class="stept">Make it</span></h2>
+      <label class="lbl" style="margin-top:0">Anything to add? <small class="note">(optional, tap an idea)</small></label>
+      <div class="ideas" id="ideas">
+        <button data-idea="Emphasise leadership.">Leadership</button>
+        <button data-idea="Keep it to one page.">1 page</button>
+        <button data-idea="I'm open to relocating.">Open to relocate</button>
+        <button data-idea="Put my strongest projects first.">Projects first</button>
+        <button data-idea="Use a confident, formal tone.">Formal tone</button>
+        <button data-idea="Highlight measurable results.">Show numbers</button></div>
+      <textarea id="notes" rows="2" placeholder="Or write your own, e.g. I'm available from March."></textarea>
       <details class="more"><summary>More options</summary>
       <label class="lbl">AI model</label>
       <select id="model">
@@ -307,7 +323,7 @@
         <select id="pages"><option value="1 page">1 page</option><option value="2 pages" selected>2 pages</option><option value="the same as the original">Same as original</option></select></div>
       <label class="radio" style="margin-top:10px"><input type="checkbox" id="useProfile" checked><span>Use my profile knowledge <small id="profileNote">GitHub, portfolio and notes: proven skills the CV doesn't show yet can be added.</small></span></label>
       </details>
-      <button class="primary" id="go">Tailor my CV</button>
+      <button class="primary go" id="go">Tailor my CV</button>
       <div class="err" id="err"></div>
     </div>
   </section>
@@ -579,7 +595,7 @@ function updateFormatUi() {
 }
 function setCv(file) {
   cvFile = file; $('cvDrop').classList.add('has');
-  $('cvDrop').innerHTML = '✓ ' + esc(file.name) + '<br><small>click to change</small>';
+  $('cvDrop').innerHTML = '<span class="dz-ic ok"></span><b>' + esc(file.name) + '</b><small>Ready to go · click to change</small>';
   updateFormatUi();
 }
 const drop = $('cvDrop');
@@ -603,7 +619,7 @@ async function doFetch() {
   try {
     const j = await post('/api/fetch-job', { url });
     $('jdText').value = j.text;
-    $('fetchNote').textContent = `✓ Fetched from ${j.source}: ${[j.title, j.company].filter(Boolean).join(' · ')}. Check the text below.`;
+    $('fetchNote').textContent = `✓ Got it from ${j.source}: ${[j.title, j.company].filter(Boolean).join(' · ')}`;
     return true;
   } catch (e) { $('fetchNote').textContent = ''; showErr(e.message); return false; }
   finally { $('fetchBtn').disabled = false; }
@@ -627,7 +643,7 @@ async function loadState(renderLast) {
     if (savedCv) {
       $('savedName').textContent = savedCv.name;
       $('savedMeta').textContent = 'saved ' + savedCv.saved + ' · used automatically';
-      if (!cvFile) $('cvDrop').innerHTML = 'Upload a different CV<br><small>Word (.docx) keeps your exact formatting</small>';
+      if (!cvFile) $('cvDrop').innerHTML = '<span class="dz-ic"></span><b>Upload a different CV</b><small>Word (.docx) keeps your exact formatting</small>';
     }
     buildModels(st);
     $('baseBox').classList.toggle('hidden', !st.last);
@@ -648,7 +664,7 @@ async function loadState(renderLast) {
 $('forgetCv').onclick = async () => {
   await post('/api/clear-cache', {});
   savedCv = null; $('savedCv').classList.add('hidden');
-  if (!cvFile) $('cvDrop').innerHTML = 'Drop your CV here or click to choose<br><small>Word (.docx) keeps your exact formatting · PDF, TXT also work</small>';
+  if (!cvFile) $('cvDrop').innerHTML = '<span class="dz-ic"></span><b>Drop your CV here</b><small>or click to browse · Word (.docx) keeps your exact formatting</small>';
   updateFormatUi();
 };
 
@@ -971,6 +987,43 @@ document.addEventListener('click', e => { if (!e.target.closest('#palWrap')) $('
 // setTheme(document.documentElement.dataset.theme || 'light');
 
 
+
+// ---------- Form: job tabs, idea chips, step ticks
+function jobTab(t) {
+  document.querySelectorAll('.jtab').forEach(b => b.classList.toggle('on', b.dataset.jt === t));
+  document.querySelectorAll('.jpane').forEach(p => p.classList.toggle('hidden', p.dataset.jp !== t));
+  const on = document.querySelector('.jtab.on'), g = document.querySelector('.jglide');
+  if (on && g) { g.style.left = on.offsetLeft + 'px'; g.style.width = on.offsetWidth + 'px'; }
+}
+document.querySelectorAll('.jtab').forEach(b => b.onclick = () => { jobTab(b.dataset.jt); if (b.dataset.jt === 'text') $('jdText').focus(); });
+$('jdLoaded').onclick = () => jobTab('text');
+document.querySelectorAll('#ideas button').forEach(b => b.onclick = () => {
+  const t = b.dataset.idea, v = $('notes').value;
+  if (v.includes(t)) { $('notes').value = v.replace(t, '').replace(/\s{2,}/g, ' ').trim(); b.classList.remove('on'); }
+  else { $('notes').value = (v.trim() + ' ' + t).trim(); b.classList.add('on'); }
+});
+$('notes').addEventListener('input', () => document.querySelectorAll('#ideas button').forEach(b => b.classList.toggle('on', $('notes').value.includes(b.dataset.idea))));
+let jobTabPicked = false;
+function formTick() {
+  const hasCv = !!(cvFile || savedCv || $('cvText').value.trim());
+  const words = $('jdText').value.trim().split(/\s+/).filter(Boolean).length, url = $('jdUrl').value.trim();
+  const hasJob = !!(words || jdFile || url);
+  const cards = document.querySelectorAll('#manualPane > .card');
+  cards[0] && cards[0].classList.toggle('done', hasCv);
+  cards[1] && cards[1].classList.toggle('done', hasJob);
+  $('optionsCard').classList.toggle('ready', hasCv && hasJob);
+  $('jdLoaded').classList.toggle('hidden', !(words && url));
+  $('jdLoaded').innerHTML = `<i class="ji ji-text"></i>Job text loaded · ${words} words <span>View</span>`;
+  if (savedCv) $('savedExt').textContent = (savedCv.name.split('.').pop() || 'doc').slice(0, 4).toUpperCase();
+  if (!jobTabPicked && document.querySelector('.jtab')) {          // open the tab that matches what is already filled in
+    if (jdFile) jobTab('file'); else if (words && !url) jobTab('text'); else jobTab('link');
+    if (words || url || jdFile) jobTabPicked = true;
+  }
+}
+document.querySelectorAll('.jtab').forEach(b => b.addEventListener('click', () => { jobTabPicked = true; }));
+setInterval(formTick, 700); setTimeout(formTick, 50);
+window.addEventListener('resize', () => jobTab((document.querySelector('.jtab.on') || {}).dataset?.jt || 'link'));
+
 // ---------- Collapsible sections: click a heading to show / hide it. Your choice is remembered.
 const SECS = {};
 function collapsible(head, key, defOpen, summary) {
@@ -1044,7 +1097,7 @@ function setSide(m) {
   $('inboxPane').classList.toggle('hidden', m !== 'inbox'); $('manualPane').classList.toggle('hidden', m !== 'manual');
   $('go').textContent = m === 'inbox' ? 'Tailor CV for this job' : 'Tailor my CV';
   if (m === 'manual') $('optionsCard').classList.remove('hidden');
-  $('makeTitle').firstChild.nodeValue = m === 'inbox' ? 'Tailor your CV for the selected job' : '3 · Make it';
+  $('makeTitle').querySelector('.stept').textContent = m === 'inbox' ? 'Tailor for the selected job' : 'Make it';
   if (typeof markNav === 'function') markNav();
   if (m === 'inbox') loadInbox();
 }

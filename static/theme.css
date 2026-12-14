@@ -294,3 +294,101 @@ textarea, input[type=text], select { border:1px solid color-mix(in srgb, var(--i
 textarea:hover, input[type=text]:hover, select:hover { border-color:color-mix(in srgb, var(--ink) 38%, var(--card)) !important; }
 textarea:focus, input[type=text]:focus, select:focus { border-color:var(--acc2) !important; }
 ::placeholder { color:color-mix(in srgb, var(--mute) 85%, transparent); }
+
+/* ================================================================ the form: a playful step-by-step flow */
+/* step badges that turn into a tick, joined by a dotted timeline */
+.stepn { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:13px; font-weight:800;
+  color:var(--acc); background:var(--navon); box-shadow:inset 0 0 0 1.5px color-mix(in srgb, var(--acc2) 35%, transparent);
+  transition:background .3s, color .3s, transform .3s cubic-bezier(.3,1.6,.5,1); }
+.stepn::before { content:attr(data-n); }
+.card.done .stepn { background:var(--grad); color:var(--onacc); box-shadow:0 6px 16px -6px color-mix(in srgb, var(--g2) 70%, transparent); transform:scale(1.05); }
+.card.done .stepn::before { content:'✓'; }
+#optionsCard.ready .stepn { background:var(--grad); color:var(--onacc); animation:pulse 2.2s ease-in-out infinite; }
+#optionsCard.ready .stepn::before { content:'★'; font-size:12px; }
+@keyframes pulse { 0%,100% { box-shadow:0 0 0 0 color-mix(in srgb, var(--g2) 45%, transparent); } 50% { box-shadow:0 0 0 8px transparent; } }
+.card > h2 .stept { flex:none; }
+.card > h2.sec-h { gap:12px; font-size:16px; }
+#manualPane > .card + .card::before, #optionsCard::before { content:''; position:absolute; left:36px; top:-19px; height:19px;
+  border-left:2px dotted color-mix(in srgb, var(--acc2) 45%, transparent); }
+
+/* CV drop zone */
+.drop { display:flex; flex-direction:column; align-items:center; gap:4px; padding:22px 16px !important; border:2px dashed color-mix(in srgb, var(--acc2) 35%, var(--line)) !important;
+  background:linear-gradient(180deg, var(--tint), transparent) !important; border-radius:18px !important; color:var(--ink); transition:transform .2s, border-color .2s, background .2s; }
+.drop b { font-size:14.5px; font-weight:700; }
+.drop small { color:var(--mute); font-size:12px; }
+.drop:hover, .drop.over { transform:translateY(-2px); border-color:var(--acc2) !important; background:var(--tint) !important; }
+.drop.over { transform:scale(1.02); }
+.dz-ic { width:44px; height:44px; border-radius:14px; background:var(--grad); margin-bottom:6px; position:relative;
+  box-shadow:0 10px 22px -10px color-mix(in srgb, var(--g2) 70%, transparent); animation:bob 2.8s ease-in-out infinite; }
+.dz-ic::before { content:''; position:absolute; inset:11px; background:var(--onacc);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M6 10l6-6 6 6M4 20h16'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 16V4M6 10l6-6 6 6M4 20h16'/%3E%3C/svg%3E") center/contain no-repeat; }
+.dz-ic.ok { animation:none; }
+.dz-ic.ok::before { -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+                     mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E"); }
+@keyframes bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
+.drop.has { border-style:solid !important; }
+.drop.mini { width:100%; flex-direction:column; padding:16px !important; }
+.drop.mini .dz-ic { width:36px; height:36px; border-radius:12px; } .drop.mini .dz-ic::before { inset:9px; }
+
+/* saved CV as a file card */
+.saved { display:flex !important; align-items:center; gap:12px; padding:10px 12px !important; background:var(--soft) !important; border:1px solid var(--line) !important; }
+.saved.hidden { display:none !important; }
+.fileic { flex:none; width:40px; height:48px; border-radius:6px 14px 6px 6px; background:var(--grad); color:var(--onacc); font-size:10px; font-weight:800;
+  letter-spacing:.04em; display:grid; place-items:end center; padding-bottom:7px; position:relative; box-shadow:0 8px 18px -10px color-mix(in srgb, var(--g2) 70%, transparent); }
+.fileic::after { content:''; position:absolute; top:0; right:0; width:12px; height:12px; border-radius:0 12px 0 6px; background:color-mix(in srgb, #fff 45%, transparent); }
+.saved .fmeta { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.saved .fmeta b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#cvDrop:not(.has) { margin-top:2px; }
+#baseBox .radio { padding:9px 12px; border:1px solid var(--line); border-radius:12px; margin:6px 0; transition:border-color .15s, background .15s; }
+#baseBox .radio:has(input:checked) { border-color:var(--acc2); background:var(--tint); }
+#baseBox input { accent-color:var(--acc2); }
+
+/* job tabs with a gliding highlight */
+.jtabs { position:relative; display:flex; background:var(--soft2); border-radius:14px; padding:4px; margin-bottom:14px; }
+.jtab { position:relative; z-index:1; flex:1; background:none !important; padding:9px 6px !important; font-size:13px; color:var(--mute); border-radius:10px !important;
+  display:flex; align-items:center; justify-content:center; gap:7px; }
+.jtab.on { color:var(--ink); }
+.jglide { position:absolute; top:4px; bottom:4px; left:4px; width:0; border-radius:10px; background:var(--card);
+  box-shadow:0 1px 2px rgba(0,0,0,.08), 0 6px 14px -8px rgba(0,0,0,.25); transition:left .3s cubic-bezier(.3,1.3,.5,1), width .3s; }
+[data-theme=dark] .jglide { background:var(--soft3); }
+.ji { display:inline-block; width:15px; height:15px; background:currentColor; flex:none;
+  -webkit-mask:var(--m) center/contain no-repeat; mask:var(--m) center/contain no-repeat; }
+.ji-link { --m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1'/%3E%3C/svg%3E"); }
+.ji-text { --m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M5 6h14M5 11h14M5 16h9'/%3E%3C/svg%3E"); }
+.ji-file { --m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/svg%3E"); }
+.jpane { animation:paneIn .25s ease; }
+@keyframes paneIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+.urlbox { display:flex; align-items:center; gap:8px; padding:5px 5px 5px 14px; border-radius:14px; background:var(--field);
+  border:1px solid color-mix(in srgb, var(--ink) 20%, var(--card)); transition:border-color .15s, box-shadow .15s; }
+[data-theme=dark] .urlbox { background:color-mix(in srgb, var(--ink) 6%, var(--card)); border-color:color-mix(in srgb, var(--ink) 24%, var(--card)); }
+.urlbox:focus-within { border-color:var(--acc2); box-shadow:0 0 0 4px color-mix(in srgb, var(--acc2) 18%, transparent); }
+.urlbox > .ji { color:var(--mute); }
+.urlbox input[type=text] { border:0 !important; background:none !important; box-shadow:none !important; padding:8px 2px; flex:1; min-width:0; }
+.urlbox button { padding:9px 16px !important; background:var(--grad) !important; color:var(--onacc) !important; }
+.loaded { margin-top:10px; width:100%; display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:12px; font-size:13px; font-weight:600;
+  background:var(--okbg) !important; color:var(--green); border:1px solid var(--okline) !important; }
+.loaded span { margin-left:auto; color:var(--acc); }
+
+/* idea chips */
+.ideas { display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 10px; }
+.ideas button { padding:6px 12px !important; font-size:12.5px; font-weight:600; border-radius:999px !important; background:var(--soft2) !important; color:var(--ink);
+  border:1px solid var(--line) !important; transition:transform .15s, background .15s, border-color .15s; }
+.ideas button::before { content:'+ '; color:var(--acc); font-weight:800; }
+.ideas button:hover { transform:translateY(-1px); border-color:var(--acc2) !important; }
+.ideas button.on { background:var(--grad) !important; color:var(--onacc); border-color:transparent !important; }
+.ideas button.on::before { content:'✓ '; color:inherit; }
+
+/* the big button */
+.primary.go { font-size:16px; padding:14px !important; letter-spacing:-.01em; display:flex; align-items:center; justify-content:center; gap:10px; }
+.primary.go::before { content:''; width:18px; height:18px; background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7zM19 15l.9 2.4 2.4.9-2.4.9L19 21.6l-.9-2.4-2.4-.9 2.4-.9z'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7zM19 15l.9 2.4 2.4.9-2.4.9L19 21.6l-.9-2.4-2.4-.9 2.4-.9z'/%3E%3C/svg%3E") center/contain no-repeat; }
+#optionsCard.ready .primary.go::before { animation:twinkle 1.6s ease-in-out infinite; }
+@keyframes twinkle { 50% { transform:rotate(18deg) scale(1.15); } }
+/* with a saved CV, "upload a different one" becomes a slim row */
+#savedCv:not(.hidden) ~ #cvDrop:not(.has) { flex-direction:row; justify-content:center; gap:10px; padding:10px 14px !important; border-width:1.5px !important; }
+#savedCv:not(.hidden) ~ #cvDrop:not(.has) .dz-ic { width:28px; height:28px; border-radius:9px; margin:0; animation:none; }
+#savedCv:not(.hidden) ~ #cvDrop:not(.has) .dz-ic::before { inset:7px; }
+#savedCv:not(.hidden) ~ #cvDrop:not(.has) b { font-size:13px; }
+#savedCv:not(.hidden) ~ #cvDrop:not(.has) small { display:none; }
