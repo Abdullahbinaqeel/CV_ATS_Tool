@@ -286,3 +286,11 @@ body, header, .card, .score, nav, nav button, .ghost, textarea, input[type=text]
 #optionsCard { margin-top:18px; }
 .card > h2.sec-h .sec-sum { max-width:68%; direction:ltr; }
 .card > h2.sec-h .sec-sum[title] { cursor:pointer; }
+
+/* inputs must stand out from their card in every theme */
+textarea, input[type=text], select { border:1px solid color-mix(in srgb, var(--ink) 20%, var(--card)) !important; }
+[data-theme=dark] textarea, [data-theme=dark] input[type=text], [data-theme=dark] select {
+  background:color-mix(in srgb, var(--ink) 6%, var(--card)) !important; border-color:color-mix(in srgb, var(--ink) 24%, var(--card)) !important; }
+textarea:hover, input[type=text]:hover, select:hover { border-color:color-mix(in srgb, var(--ink) 38%, var(--card)) !important; }
+textarea:focus, input[type=text]:focus, select:focus { border-color:var(--acc2) !important; }
+::placeholder { color:color-mix(in srgb, var(--mute) 85%, transparent); }
