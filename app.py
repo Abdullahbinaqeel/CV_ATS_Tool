@@ -232,31 +232,52 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
         set_job(jid, step=f"{engine.engine_label(old)} is out of credits or rate-limited; switched to {engine.engine_label(new)}...")
     docx_out = run_dir / f"tailored_v{new_v}.docx"
     pdf_out = run_dir / f"tailored_v{new_v}.pdf"
-    diff = None
+    asks = engine.split_instructions(opts.get("notes", ""))
+
+    def generate(o):
+        diff = None
+        if mode == "docx":
+            src = run_dir / (f"tailored_v{v}.docx" if instruction and v else meta.get("start_docx", "source.docx"))
+            _, items = docx_edit.read_paragraphs(src)
+            system, prompt = engine.build_tailor_prompt("docx", original_text, jd_text, o, paragraphs=docx_edit.for_prompt(items),
+                                                        base_text=meta.get("start_docx"), instruction=instruction,
+                                                        prev_analysis=prev_analysis, profile_md=profile_md)
+            data, used = engine.call_fallback(system, prompt, engine.schema("docx"), model, run_dir, on_switch=switched)
+            set_job(jid, step="Applying the edits to your Word file...")
+            diff = docx_edit.apply_edits(src, docx_out, data.get("edits"))
+            after_text = docx_edit.doc_text(docx_out)
+        else:
+            base_text = None
+            if prev:
+                base_text = render.cv_to_text(prev)
+            elif (run_dir / "base_cv.txt").exists():
+                base_text = (run_dir / "base_cv.txt").read_text(encoding="utf-8")
+            system, prompt = engine.build_tailor_prompt("template", original_text, jd_text, o, base_text=base_text,
+                                                        instruction=instruction, prev_analysis=prev_analysis, profile_md=profile_md)
+            data, used = engine.call_fallback(system, prompt, engine.schema("template"), model, run_dir, on_switch=switched)
+            if not isinstance(data.get("cv"), dict) or not data["cv"].get("sections"):
+                raise RuntimeError("The AI returned an incomplete CV. Try again or pick another model.")
+            render.normalize(data)
+            after_text = render.cv_to_text(data)
+        return data, used, diff, after_text
+
+    data, used, diff, after_text = generate(opts)
+    missing = scoring.check_instructions(data, asks, after_text)
+    if missing:   # a requested skill was claimed but isn't in the CV: one more pass that names exactly what was missed
+        set_job(jid, step=f"Some of your requests were missed ({', '.join(missing)}); asking {engine.engine_label(used)} to apply them...")
+        retry = dict(opts, notes=(opts.get("notes", "").rstrip() + "\nThe last attempt did not show these requested skills "
+                                  "anywhere in the CV: " + ", ".join(missing) + ". Show each one clearly (PART D) using real "
+                                  "evidence, or report it as not_done with the honest reason."))
+        try:
+            data, used, diff, after_text = generate(retry)
+            scoring.check_instructions(data, asks, after_text)
+        except Exception as exc:          # keep the first result; the report already says what was missed
+            (run_dir / "retry_error.txt").write_text(str(exc), encoding="utf-8")
+
     if mode == "docx":
-        src = run_dir / (f"tailored_v{v}.docx" if instruction and v else meta.get("start_docx", "source.docx"))
-        _, items = docx_edit.read_paragraphs(src)
-        system, prompt = engine.build_tailor_prompt("docx", original_text, jd_text, opts, paragraphs=docx_edit.for_prompt(items),
-                                                    base_text=meta.get("start_docx"), instruction=instruction,
-                                                    prev_analysis=prev_analysis, profile_md=profile_md)
-        data, used = engine.call_fallback(system, prompt, engine.schema("docx"), model, run_dir, on_switch=switched)
-        set_job(jid, step="Applying the edits to your Word file...")
-        diff = docx_edit.apply_edits(src, docx_out, data.get("edits"))
-        after_text = docx_edit.doc_text(docx_out)
         set_job(jid, step="Making the PDF with your formatting...")
         render.docx_to_pdf(docx_out, pdf_out)
     else:
-        base_text = None
-        if prev:
-            base_text = render.cv_to_text(prev)
-        elif (run_dir / "base_cv.txt").exists():
-            base_text = (run_dir / "base_cv.txt").read_text(encoding="utf-8")
-        system, prompt = engine.build_tailor_prompt("template", original_text, jd_text, opts, base_text=base_text,
-                                                    instruction=instruction, prev_analysis=prev_analysis, profile_md=profile_md)
-        data, used = engine.call_fallback(system, prompt, engine.schema("template"), model, run_dir, on_switch=switched)
-        if not isinstance(data.get("cv"), dict) or not data["cv"].get("sections"):
-            raise RuntimeError("The AI returned an incomplete CV. Try again or pick another model.")
-        render.normalize(data)
         set_job(jid, step="Building PDF and DOCX...")
         (run_dir / f"tailored_v{new_v}.html").write_text(render.render_html(data, highlight=False), encoding="utf-8")
         render.render_docx(data, docx_out)
@@ -264,7 +285,6 @@ def tailor_worker(jid: str, run_dir: Path, opts: dict, instruction: str | None =
             render.render_pdf(run_dir / f"tailored_v{new_v}.html", pdf_out)
         except Exception as exc:
             (run_dir / "pdf_error.txt").write_text(str(exc), encoding="utf-8")
-        after_text = render.cv_to_text(data)
 
     for k in engine.ANALYSIS_REQUIRED:
         data.setdefault(k, "" if k in ("job_title", "company", "candidate_years", "fit_summary") else [])

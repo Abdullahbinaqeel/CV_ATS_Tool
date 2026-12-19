@@ -417,7 +417,10 @@
 
         <!-- CHANGES -->
         <div data-pane="ch" class="hidden">
-          <h3 style="margin-top:0">Summary of changes</h3>
+          <div id="askWrap" class="hidden"><h3 style="margin-top:0">Your instructions</h3>
+            <div class="note">What you asked for in "Anything else?" and where it went. Skills you asked to highlight are checked in the CV text.</div>
+            <table><thead><tr><th>You asked</th><th style="width:14%">Result</th><th style="width:46%">Where / why</th></tr></thead><tbody id="askTable"></tbody></table></div>
+          <h3 id="chHead">Summary of changes</h3>
           <table><thead><tr><th style="width:18%">Section</th><th>Change</th><th style="width:32%">Why</th></tr></thead><tbody id="chTable"></tbody></table>
           <div id="diffWrap"><h3>Line by line</h3><div class="note">Red = before, green = after. New keywords are highlighted.</div><div id="diffList"></div></div>
         </div>
@@ -902,6 +905,12 @@ function render(res, tab) {
   if (!res.original_pdf_url) view = 'tailored';
   drawFrames();
 
+  // candidate instructions: what was asked, done or not, where
+  const asks = d.instructions || [], ASKLBL = { done: 'Done', partly: 'Partly', not_done: 'Not done' };
+  $('askWrap').classList.toggle('hidden', !asks.length);
+  $('chHead').style.marginTop = asks.length ? '' : '0';
+  $('askTable').innerHTML = asks.map(x => `<tr class="ask-${esc(x.status)}"><td data-l="You asked">${esc(x.instruction)}</td>` +
+    `<td data-l="Result"><span class="askst">${ASKLBL[x.status] || esc(x.status)}${x.checked ? ' ✓' : ''}</span></td><td data-l="Where">${esc(x.where)}</td></tr>`).join('');
   // changes
   $('chTable').innerHTML = (d.changes || []).map(x => `<tr><td>${esc(x.section)}</td><td>${esc(x.what)}</td><td>${esc(x.why)}</td></tr>`).join('') || '<tr><td colspan=3>No changes listed.</td></tr>';
   const re = kwRegex(kws), mark = s => re ? esc(s).replace(re, '<mark class="kw">$1</mark>') : esc(s);
@@ -1105,7 +1114,7 @@ function markIdeas() { document.querySelectorAll('#ideas [data-idea], #styleIdea
   if (b.id === 'kwMore') return loadKeywords(true);
   const t = b.dataset.idea; if (!t) return;
   const v = $('notes').value;
-  $('notes').value = v.includes(t) ? v.replace(t, '').replace(/\s{2,}/g, ' ').trim() : (v.trim() + ' ' + t).trim();
+  $('notes').value = v.includes(t) ? v.replace(t, '').replace(/\n{2,}/g, '\n').replace(/[ \t]{2,}/g, ' ').trim() : (v.trim() + '\n' + t).trim();
   markIdeas();
 }));
 $('notes').addEventListener('input', markIdeas);
@@ -1223,7 +1232,11 @@ function collapsible(head, key, defOpen, summary) {
   ov.forEach(h => { const m = OV[h.textContent.trim()]; if (m) collapsible(h, m[0], false, m[1]); });
   document.querySelectorAll('[data-pane=ch] h3, [data-pane=kw] h3').forEach(h => {
     const t = h.textContent.trim();
-    if (t.startsWith('Summary of changes')) collapsible(h, 'chg', true, () => plural(rows('chTable').length, 'change'));
+    if (t.startsWith('Your instructions')) collapsible(h, 'asks', true, () => {
+      const all = document.querySelectorAll('#askTable tr').length, ok = document.querySelectorAll('#askTable tr.ask-done').length;
+      return `${ok} of ${all} done`;
+    });
+    else if (t.startsWith('Summary of changes')) collapsible(h, 'chg', true, () => plural(rows('chTable').length, 'change'));
     else if (t.startsWith('Line by line')) collapsible(h, 'diff', false, () => plural(document.querySelectorAll('#diffList .diff').length, 'line'));
     else if (t.startsWith('Suggestions')) collapsible(h, 'sug', false, () => plural(document.querySelectorAll('#sugList li').length, 'idea'));
   });

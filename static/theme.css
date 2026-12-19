@@ -838,3 +838,11 @@ input[type=number] { width:100%; }
   main { grid-template-columns:minmax(0, 1fr) !important; padding:16px 12px 32px !important; }
   #sidebar, #sidebar > *, #results { min-width:0 !important; max-width:100% !important; }
 }
+
+/* ===== Candidate instructions report ===== */
+#askTable .askst{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+#askTable .ask-done .askst{background:rgba(46,160,90,.18);color:#5fd38d}
+#askTable .ask-partly .askst{background:rgba(220,160,40,.18);color:#e8b64c}
+#askTable .ask-not_done .askst{background:rgba(220,70,80,.18);color:#f07a84}
+#askWrap{margin-bottom:18px}
+@media (max-width:700px){#askTable,#askTable tr,#askTable td{display:block;width:auto}#askTable tr{padding:8px 0;border-bottom:1px solid rgba(127,127,127,.2)}#askWrap thead{display:none}}

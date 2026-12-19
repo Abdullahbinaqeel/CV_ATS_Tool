@@ -67,6 +67,19 @@ ANALYSIS_PROPS = {
     },
     "suggestions": {"type": "array", "items": {"type": "string"},
                     "description": "Things the candidate could add ONLY if true (missing keywords, metrics to dig up), each with a sample line"},
+    "instructions": {
+        "type": "array",
+        "description": "One item per numbered candidate instruction, in order (empty array if none were given)",
+        "items": {
+            "type": "object", "required": ["instruction", "status", "where"],
+            "properties": {
+                "instruction": {"type": "string", "description": "The instruction, short"},
+                "status": {"type": "string", "enum": ["done", "partly", "not_done"]},
+                "where": {"type": "string", "description": "Exactly where and how you applied it (section + the new wording), "
+                          "or for partly/not_done the honest reason (e.g. no evidence for it in your CV or profile)"},
+            },
+        },
+    },
 }
 ANALYSIS_REQUIRED = list(ANALYSIS_PROPS)
 
@@ -137,8 +150,8 @@ SYSTEM = """You are a senior technical recruiter and professional CV writer who 
 You tailor a candidate's CV to one job and output ONLY the JSON requested.
 
 GROUND RULE - TRUTH: never invent employers, titles, dates, degrees, certifications, numbers/metrics, tools or
-responsibilities that neither the original CV nor the <candidate_profile> (facts from the candidate's own GitHub,
-portfolio and notes, when given) gives evidence of. Rephrase, reframe, reorder, condense, and surface what is
+responsibilities that neither the original CV, the <candidate_profile> (facts from the candidate's own GitHub,
+portfolio and notes, when given) nor the <candidate_instructions> (facts the candidate tells you directly) gives evidence of. Rephrase, reframe, reorder, condense, and surface what is
 already true. If a JD item has no evidence, leave it out of the CV and put it in suggestions instead.
 
 PART A - Job fit (honest; it protects the candidate's time):
@@ -177,6 +190,21 @@ PART C - Rewrite the CV to maximise interview chances (go well beyond inserting 
 
 changes: list the meaningful edits with a short reason each.
 
+PART D - CANDIDATE INSTRUCTIONS (<candidate_instructions>, when given): these are the candidate's own requests and
+they come first, right after TRUTH. Read each one for its real intent and apply ALL of them fully, not just the easy ones.
+- "Highlight X" / "emphasise X": X must clearly show in the tailored CV: in the headline or summary when it is central
+  to the job, first in its Skills group, and in at least one experience/project bullet that has real evidence for it
+  (CV or profile). Find the evidence: a bullet that used X under another name or as part of a wider task counts; name X
+  explicitly in it. Only when there is no evidence at all, leave X out and say so.
+- Facts the candidate states in an instruction are TRUE facts from the candidate (e.g. "I'm available from March",
+  "I'm open to relocating", "I also know Docker from my final-year project", a new certificate or project). Add them
+  where they belong (summary, skills, a bullet, or a short line under the summary), worded professionally.
+- Instructions about length, page count, tone, order of sections, what to cut or what to stress override the default
+  rules above (a page limit given here beats the target length).
+- Several instructions together: apply every one; when two conflict, follow the later one and say so.
+- instructions: report each numbered instruction with status done / partly / not_done and where you applied it.
+  Never mark "done" unless the tailored CV really shows it.
+
 VOICE OF THE REPORT: every analysis field (fit_summary, candidate_years, strengths, evidence, red flags, advice, notes,
 changes, suggestions) speaks directly to the candidate as "you"/"your" - never "he", "she", "they" or "the candidate".
 """
@@ -186,7 +214,8 @@ MODE: EDIT THE CANDIDATE'S WORD DOCUMENT IN PLACE. Their layout and design must 
 You get the document as numbered paragraphs: {id, kind, text, segments?, locked?}.
 - Return "edits": only paragraphs you change. action "replace" (new text for paragraph id), "delete" (remove a weak
   bullet), or "insert_after" (add a new bullet after paragraph id, copying the formatting of paragraph "like",
-  normally a sibling bullet). Use insert_after rarely (at most 3) and only for content backed by the original CV or the candidate profile
+  normally a sibling bullet). Use insert_after rarely (at most 3, plus what the candidate instructions need) and only
+  for content backed by the original CV, the candidate profile or the candidate instructions
   (e.g. a relevant GitHub project the CV does not mention yet).
 - If a paragraph has "segments": N, its text has N parts separated by the character ‖ - each part has its own
   formatting (e.g. bold label ‖ normal text, or job title ‖ tab ‖ date). Your new text MUST keep exactly N parts in
@@ -219,8 +248,10 @@ def build_tailor_prompt(mode, original_text, jd_text, opts, paragraphs=None, bas
                         prev_analysis=None, profile_md=None) -> tuple:
     system = SYSTEM + (DOCX_RULES if mode == "docx" else TEMPLATE_RULES.format(pages=opts.get("pages") or "2 pages"))
     parts = [f"TODAY: {today()}"]
-    if opts.get("notes"):
-        parts.append("Extra instructions from the candidate: " + opts["notes"].strip())
+    asks = split_instructions(opts.get("notes", ""))
+    if asks:
+        parts.append("<candidate_instructions>  (the candidate's own requests: apply every one, see PART D)\n"
+                     + "\n".join(f"{i}. {a}" for i, a in enumerate(asks, 1)) + "\n</candidate_instructions>")
     if instruction:
         parts.append("The candidate reviewed the current version and asks for this change (apply it, keep all other "
                      "improvements, all rules still apply, re-check facts against the ORIGINAL CV):\n<change_request>\n"
@@ -239,8 +270,26 @@ def build_tailor_prompt(mode, original_text, jd_text, opts, paragraphs=None, bas
         parts.append("<current_cv>  (latest tailored version - start from it)\n" + base_text + "\n</current_cv>")
     if prev_analysis:
         parts.append("<previous_analysis>\n" + json.dumps(prev_analysis, ensure_ascii=False) + "\n</previous_analysis>")
+    if asks:
+        parts.append(f"Before you answer, check the tailored CV against all {len(asks)} candidate instructions above and "
+                     "fix any you have not applied yet. Report each one in \"instructions\".")
     parts.append("Return the JSON now.")
     return system, "\n\n".join(parts)
+
+
+def split_instructions(notes: str) -> list:
+    """Free-text notes -> one instruction per line or sentence (so none is lost inside a long paragraph)."""
+    out = []
+    for line in re.split(r"[\r\n]+", notes or ""):
+        line = re.sub(r"^\s*(?:[-*\u2022]|\d+[.)])\s*", "", line).strip()
+        if not line:
+            continue
+        # split "Highlight X where ... supports it. Highlight Y ..." into sentences; keep "e.g." / "Node.js" intact
+        for part in re.split(r"(?<=[.!?])\s+(?=[A-Z])", line):
+            part = part.strip()
+            if part:
+                out.append(part)
+    return out
 
 
 KIT_SYSTEM = """You are a career coach writing application materials for a real candidate. Use ONLY facts from the

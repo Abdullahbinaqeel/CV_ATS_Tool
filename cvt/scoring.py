@@ -195,3 +195,68 @@ def ats_check(text: str, docx_path: Path | None = None, pages_before=None, pages
             add("info", f"{len(missing_high)} important keyword{'' if one else 's'} not in your CV", ", ".join(missing_high[:8]) +
                 (". Add it only if it is true for you." if one else ". Add them only if they are true for you."))
     return checks
+
+
+# --------------------------------------------------------------------------- candidate instructions
+_ASK_SKILL = re.compile(r"^(?:please\s+)?(?:highlight|emphasi[sz]e|feature|show(?:case)?|stress|mention|include|add)\s+"
+                        r"(?:my\s+)?(.+?)(?:\s+(?:where|wherever|if|as)\b.*)?[.!]?$", re.I)
+
+
+def asked_terms(asks: list) -> list:
+    """(instruction, term) for short 'Highlight X' style asks, the ones code can check in the CV text."""
+    out = []
+    for a in asks:
+        m = _ASK_SKILL.match(a.strip())
+        if not m:
+            continue
+        term = m.group(1).strip(" .,'\"")
+        if term and len(term.split()) <= 4 and not re.match(r"(?i)(more|measurable|my strongest|a |an |the )", term):
+            out.append((a, term))
+    return out
+
+
+def _shows(term: str, text_low: str, variants=()) -> bool:
+    for t in [term, *variants]:
+        t = (t or "").strip().lower()
+        if t and re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", text_low):
+            return True
+    return False
+
+
+def _pick_report(ask: str, i: int, rep: list, n: int) -> dict:
+    if len(rep) == n:
+        return dict(rep[i])
+    words = set(re.findall(r"[a-z0-9.+#]+", ask.lower()))
+    best = max(rep, key=lambda r: len(words & set(re.findall(r"[a-z0-9.+#]+", str(r.get("instruction", "")).lower()))), default=None)
+    if best and words & set(re.findall(r"[a-z0-9.+#]+", str(best.get("instruction", "")).lower())):
+        return dict(best)
+    return {"instruction": ask, "status": "not_done", "where": "Not reported by the AI."}
+
+
+def check_instructions(data: dict, asks: list, after_text: str) -> list:
+    """Line the AI's report up with the asks, verify 'Highlight X' asks against the CV text.
+    Returns the terms that were asked for but don't show in the CV and the AI did not explain."""
+    rep = [r for r in (data.get("instructions") or []) if isinstance(r, dict)]
+    variants = {str(k.get("term", "")).lower(): k.get("variants") or [] for k in data.get("keywords") or []}
+    low = (after_text or "").lower()
+    terms = dict(asked_terms(asks))
+    rows, missing = [], []
+    for i, a in enumerate(asks):
+        r = _pick_report(a, i, rep, len(asks))
+        r["instruction"] = a
+        r.setdefault("where", "")
+        term = terms.get(a)
+        if term is not None:
+            if _shows(term, low, variants.get(term.lower(), [])):
+                r["checked"] = True
+                if r.get("status") == "not_done":
+                    r["status"] = "done"
+            else:
+                r["checked"] = False
+                if r.get("status") != "not_done":    # claimed done but it isn't in the CV
+                    r["status"] = "not_done"
+                    r["where"] = f"\"{term}\" does not appear in the tailored CV."
+                    missing.append(term)
+        rows.append(r)
+    data["instructions"] = rows
+    return missing
